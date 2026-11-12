@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contracts-and-infra:
+    name: Contracts, docs links, compose and shell syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validators
+        run: pip install jsonschema openapi-spec-validator pyyaml
+      - name: Validate event schemas/examples, OpenAPI specs, markdown links
+        run: python scripts/validate-contracts.py
+      - name: Validate docker compose file
+        run: docker compose --env-file .env.example -f infrastructure/docker/docker-compose.yml --profile infra --profile obs config -q
+      - name: Shell syntax
+        run: for f in scripts/*.sh infrastructure/kafka/*.sh infrastructure/database/init/*.sh; do bash -n "$f"; done
+
+  # Per-service build jobs are added by each service owner together with the service's pom.xml
+  # (template: docs/development/testing-strategy.md section 6). They run only for paths they own.

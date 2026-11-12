@@ -1,0 +1,128 @@
+# GridPulse shared infrastructure (SKELETON).
+# Contains ONLY third-party infrastructure. Business services, gateway, eureka, simulator and frontend are
+# started from the IDE / Maven during development and are added here as `apps` profile services once they have Dockerfiles
+# (see docs/architecture/09-deployment.md).
+# VERIFIED 2026-11-13 (Docker 29.2, Windows): both profiles start, 7 DBs + roles created, 16 topics created,
+# Grafana datasources provisioned, Tempo ready, Prometheus scraping. App scrape targets are down until services exist.
+#
+# Profiles:   infra  -> postgres, redis, kafka, kafka-init
+#             obs    -> prometheus, grafana, tempo
+# Run from repo root:  docker compose --env-file .env -f infrastructure/docker/docker-compose.yml --profile infra up -d
+
+name: gridpulse
+
+services:
+  postgres:
+    image: postgres:17.11-alpine
+    profiles: [infra]
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set in .env}
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../database/init:/docker-entrypoint-initdb.d:ro
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=128MB"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-postgres}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  redis:
+    image: redis:8.6.8-alpine
+    profiles: [infra]
+    # Ephemeral by design: never the sole authority for anything (docs/architecture/04-data-architecture.md section 4).
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 192m
+
+  kafka:
+    image: apache/kafka:4.2.2
+    profiles: [infra]
+    # Single-node KRaft. Containers use kafka:19092; host processes (IDE-run services, simulator) use localhost:9092.
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:19092,CONTROLLER://:9093,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,EXTERNAL://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # topics come from infrastructure/kafka/topics.tsv only
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    ports: ["${KAFKA_PORT:-9092}:9092"]
+    volumes: [kafkadata:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+    mem_limit: 1g
+
+  kafka-init:
+    image: apache/kafka:4.2.2
+    profiles: [infra]
+    depends_on:
+      kafka: { condition: service_healthy }
+    entrypoint: ["/bin/bash", "/config/create-topics.sh", "kafka:19092", "/config/topics.tsv"]
+    volumes: ["../kafka:/config:ro"]
+    restart: "no"
+
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    profiles: [obs]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d", "--web.enable-lifecycle"]
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
+    volumes:
+      - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    mem_limit: 512m
+
+  tempo:
+    image: grafana/tempo:2.10.10
+    profiles: [obs]
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    ports:
+      - "${TEMPO_PORT:-3200}:3200"      # query API
+      - "4318:4318"                      # OTLP/HTTP (services export here)
+      - "4317:4317"                      # OTLP/gRPC
+    volumes:
+      - ../observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempodata:/var/tempo
+    mem_limit: 512m
+
+  grafana:
+    image: grafana/grafana:13.0.13
+    profiles: [obs]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on: [prometheus, tempo]
+    mem_limit: 384m
+
+volumes:
+  pgdata:
+  kafkadata:
+  promdata:
+  tempodata:
+  grafanadata:

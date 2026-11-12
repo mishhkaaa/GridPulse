@@ -1,0 +1,36 @@
+# Static scrape config for development: services run on the host (IDE/Maven), Prometheus runs in Docker.
+# Every Spring Boot service exposes /actuator/prometheus (Micrometer). Ports are fixed in docs/architecture/09-deployment.md.
+# When services move into Compose, replace host.docker.internal:<port> with <service-name>:<port> (or Eureka SD).
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+
+  - job_name: gridpulse-services
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8081"]
+        labels: { service: vehicle-service }
+      - targets: ["host.docker.internal:8082"]
+        labels: { service: station-service }
+      - targets: ["host.docker.internal:8083"]
+        labels: { service: grid-capacity-service }
+      - targets: ["host.docker.internal:8084"]
+        labels: { service: allocation-service }
+      - targets: ["host.docker.internal:8085"]
+        labels: { service: charging-session-service }
+      - targets: ["host.docker.internal:8086"]
+        labels: { service: metering-service }
+      - targets: ["host.docker.internal:8087"]
+        labels: { service: incident-recovery-service }
+
+  - job_name: gridpulse-infra-apps
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+        labels: { service: api-gateway }
+      - targets: ["host.docker.internal:8761"]
+        labels: { service: discovery-server }

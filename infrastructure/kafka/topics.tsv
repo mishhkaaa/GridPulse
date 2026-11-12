@@ -1,0 +1,18 @@
+# name<TAB>partitions<TAB>retention_ms        (replication factor = 1 in dev; 3 in any multi-broker deployment)
+# AUTHORITATIVE topic list. Keep in sync with docs/contracts/event-catalog.md (section 2). Lines starting with # are ignored.
+gridpulse.vehicle.events.v1	3	604800000
+gridpulse.station.events.v1	3	604800000
+gridpulse.grid.events.v1	3	604800000
+gridpulse.allocation.events.v1	6	604800000
+gridpulse.session.events.v1	6	604800000
+gridpulse.telemetry.raw.v1	6	86400000
+gridpulse.metering.progress.v1	6	259200000
+gridpulse.incident.events.v1	3	604800000
+gridpulse.vehicle.events.v1.dlq	1	1209600000
+gridpulse.station.events.v1.dlq	1	1209600000
+gridpulse.grid.events.v1.dlq	1	1209600000
+gridpulse.allocation.events.v1.dlq	1	1209600000
+gridpulse.session.events.v1.dlq	1	1209600000
+gridpulse.telemetry.raw.v1.dlq	1	1209600000
+gridpulse.metering.progress.v1.dlq	1	1209600000
+gridpulse.incident.events.v1.dlq	1	1209600000
