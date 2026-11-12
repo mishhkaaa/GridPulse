@@ -1,0 +1,20 @@
+{
+  "eventId": "00009001-0000-4000-8000-000000009001",
+  "eventType": "vehicle.updated",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Vehicle Service",
+  "aggregateType": "Vehicle",
+  "aggregateId": "00001001-0000-4000-8000-000000001001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "vehicleId": "00001001-0000-4000-8000-000000001001",
+    "version": 3,
+    "registrationNumber": "KA01AB1234",
+    "batteryCapacityKwh": 60.0,
+    "maxChargePowerKw": 11.0,
+    "connectorType": "CCS2",
+    "priorityClass": "STANDARD"
+  }
+}

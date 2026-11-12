@@ -1,0 +1,71 @@
+# ---- Secrets / local config (never commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+application-local.yml
+application-local.properties
+
+# ---- Java / Maven ----
+target/
+*.class
+*.jar
+*.war
+*.log
+hs_err_pid*
+.mvn/wrapper/maven-wrapper.jar
+dependency-reduced-pom.xml
+
+# ---- Python (simulator, scripts, tests) ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# ---- Node / React / Vite ----
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- Docker ----
+docker-compose.override.yml
+.docker-data/
+
+# ---- Experiment output (raw results are large; keep summaries in docs/experiments/results/) ----
+tests/performance/results/raw/
+tests/chaos/results/raw/
+tests/consistency/results/raw/
+*.k6.json
+*.hprof
+
+# ---- IDEs / OS ----
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.project
+.classpath
+.settings/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Claude Code local state ----
+.claude/settings.local.json

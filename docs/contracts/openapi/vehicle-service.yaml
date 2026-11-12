@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Vehicle Service API
+  version: 1.0.0
+  description: Vehicle reference data (owner Person 2). Publishes vehicle.registered / vehicle.updated. Base path /api/v1, direct port 8081.
+servers: [{ url: http://localhost:8081, description: direct }, { url: http://localhost:8080, description: via gateway }]
+tags: [{ name: vehicles }]
+paths:
+  /api/v1/vehicles:
+    post:
+      tags: [vehicles]
+      operationId: registerVehicle
+      summary: Register a vehicle
+      description: Idempotent via Idempotency-Key. Also unique on registrationNumber (409 CONFLICT).
+      parameters: [{ $ref: "common.yaml#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleCreate" }
+            example: { registrationNumber: KA01AB1234, batteryCapacityKwh: 60.0, maxChargePowerKw: 11.0, connectorType: CCS2, priorityClass: STANDARD }
+      responses:
+        "201":
+          description: Created
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } }
+        "200": { description: Replay of an earlier identical request., content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+        "422": { $ref: "common.yaml#/components/responses/UnprocessableIdempotency" }
+    get:
+      tags: [vehicles]
+      operationId: listVehicles
+      summary: List vehicles (paged)
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+        - { name: priorityClass, in: query, schema: { $ref: "common.yaml#/components/schemas/PriorityClass" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/VehiclePage" } } } }
+  /api/v1/vehicles/{vehicleId}:
+    parameters: [{ name: vehicleId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [vehicles]
+      operationId: getVehicle
+      summary: Get a vehicle
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    put:
+      tags: [vehicles]
+      operationId: updateVehicle
+      summary: Replace mutable vehicle attributes
+      description: Optimistic locking - body must carry the current version; mismatch returns 409 CONFLICT.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/VehicleUpdate" } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+components:
+  schemas:
+    VehicleCreate:
+      type: object
+      required: [registrationNumber, batteryCapacityKwh, maxChargePowerKw, connectorType]
+      properties:
+        registrationNumber: { type: string, minLength: 3, maxLength: 20 }
+        batteryCapacityKwh: { type: number, exclusiveMinimum: 0, maximum: 250 }
+        maxChargePowerKw: { type: number, exclusiveMinimum: 0, maximum: 350 }
+        connectorType: { $ref: "common.yaml#/components/schemas/ConnectorType" }
+        priorityClass: { $ref: "common.yaml#/components/schemas/PriorityClass" }
+    VehicleUpdate:
+      allOf:
+        - { $ref: "#/components/schemas/VehicleCreate" }
+        - { type: object, required: [version], properties: { version: { type: integer } } }
+    Vehicle:
+      allOf:
+        - { $ref: "#/components/schemas/VehicleCreate" }
+        - type: object
+          required: [vehicleId, version, createdAt, priorityClass]
+          properties:
+            vehicleId: { $ref: "common.yaml#/components/schemas/Uuid" }
+            version: { type: integer }
+            createdAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+    VehiclePage:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Vehicle" } } }

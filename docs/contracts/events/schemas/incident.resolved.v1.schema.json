@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/events/incident.resolved.v1.schema.json",
+  "title": "incident.resolved v1",
+  "description": "An incident was resolved.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "producer",
+    "aggregateType",
+    "aggregateId",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event; used for consumer deduplication."
+    },
+    "eventType": {
+      "const": "incident.resolved"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the state change committed."
+    },
+    "producer": {
+      "const": "Incident & Recovery Service"
+    },
+    "aggregateType": {
+      "const": "Incident"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Constant for the whole business flow."
+    },
+    "causationId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "eventId (or request id) that directly caused this event."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "incidentId",
+        "type",
+        "subjectType",
+        "subjectId",
+        "resolvedAt",
+        "resolution",
+        "timeToRecoverSec"
+      ],
+      "properties": {
+        "incidentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "STATION_OUTAGE",
+            "CHARGER_FAULT",
+            "CAPACITY_REDUCTION",
+            "TELEMETRY_SILENT",
+            "SESSION_STUCK",
+            "CONSUMER_DLQ",
+            "RESERVATION_ORPHAN"
+          ]
+        },
+        "subjectType": {
+          "enum": [
+            "STATION",
+            "CHARGER",
+            "FEEDER",
+            "SESSION",
+            "TOPIC"
+          ]
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolution": {
+          "enum": [
+            "AUTO_RECOVERED",
+            "REPAIRED_BY_RECONCILIATION",
+            "MANUAL"
+          ]
+        },
+        "timeToRecoverSec": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

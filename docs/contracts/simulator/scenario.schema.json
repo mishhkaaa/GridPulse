@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/simulator/scenario.schema.json",
+  "title": "GridPulse simulator scenario (input)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "seed", "speed", "durationSimSec", "topology", "fleet", "arrivals"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "seed": { "type": "integer", "description": "All randomness derives from this single seed (one independent generator per component, seeded from seed + component index)." },
+    "speed": { "type": "number", "exclusiveMinimum": 0, "description": "Simulated seconds per wall-clock second. 1 = real time." },
+    "durationSimSec": { "type": "integer", "exclusiveMinimum": 0 },
+    "startSimTimeOfDay": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "default": "06:00" },
+    "targets": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "gatewayUrl": { "type": "string", "default": "http://localhost:8080" },
+        "kafkaBootstrap": { "type": "string", "default": "localhost:9092" }
+      }
+    },
+    "topology": {
+      "type": "object", "additionalProperties": false,
+      "required": ["feeders", "stationsPerFeeder", "chargersPerStation", "chargerMaxPowerKw"],
+      "properties": {
+        "feeders": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["name", "capacityKw"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "capacityKw": { "type": "number", "exclusiveMinimum": 0 } } } },
+        "stationsPerFeeder": { "type": "integer", "minimum": 1 },
+        "chargersPerStation": { "type": "integer", "minimum": 1 },
+        "chargerMaxPowerKw": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0 }, "description": "Cycled over chargers." }
+      }
+    },
+    "fleet": {
+      "type": "object", "additionalProperties": false,
+      "required": ["vehicles", "batteryCapacityKwh", "initialSocPercent", "maxChargePowerKw"],
+      "properties": {
+        "vehicles": { "type": "integer", "minimum": 1 },
+        "batteryCapacityKwh": { "$ref": "#/$defs/distribution" },
+        "initialSocPercent": { "$ref": "#/$defs/distribution" },
+        "targetSocPercent": { "$ref": "#/$defs/distribution" },
+        "maxChargePowerKw": { "$ref": "#/$defs/distribution" },
+        "priorityClassMix": { "type": "object", "additionalProperties": false, "properties": { "STANDARD": { "type": "number" }, "PRIORITY": { "type": "number" }, "EMERGENCY": { "type": "number" } }, "default": { "STANDARD": 0.9, "PRIORITY": 0.08, "EMERGENCY": 0.02 } }
+      }
+    },
+    "arrivals": {
+      "type": "object", "additionalProperties": false,
+      "required": ["profile", "meanPerSimHour"],
+      "properties": {
+        "profile": { "enum": ["constant", "peaks", "spike"] },
+        "meanPerSimHour": { "type": "number", "exclusiveMinimum": 0, "description": "Mean arrival rate (Poisson) outside peaks." },
+        "peaks": { "type": "array", "items": { "type": "object", "required": ["centerHour", "widthHours", "multiplier"], "additionalProperties": false, "properties": { "centerHour": { "type": "number" }, "widthHours": { "type": "number" }, "multiplier": { "type": "number" } } }, "description": "Gaussian-shaped multipliers on the rate, e.g. 08:00 and 18:00." },
+        "spike": { "type": "object", "additionalProperties": false, "required": ["atSimSec", "count", "withinSimSec"], "properties": { "atSimSec": { "type": "integer" }, "count": { "type": "integer" }, "withinSimSec": { "type": "integer" } } },
+        "dwellSimSec": { "$ref": "#/$defs/distribution" }
+      }
+    },
+    "telemetry": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "readingIntervalSimSec": { "type": "number", "default": 30 },
+        "loadMultiplier": { "type": "integer", "minimum": 1, "default": 1, "description": "High-telemetry-volume scenario: emit this many readings per interval (distinct seq). Purely a Metering/Kafka load knob." },
+        "heartbeatIntervalWallSec": { "type": "number", "default": 5 }
+      }
+    },
+    "faults": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "transformerDerate": { "type": "array", "items": { "type": "object", "required": ["atSimSec", "feederIndex", "newCapacityFraction"], "additionalProperties": false, "properties": { "atSimSec": { "type": "integer" }, "feederIndex": { "type": "integer" }, "newCapacityFraction": { "type": "number", "minimum": 0, "maximum": 1 }, "restoreAfterSimSec": { "type": "integer" } } } },
+        "stationOutage": { "type": "array", "items": { "type": "object", "required": ["atSimSec", "stationIndex", "durationSimSec"], "additionalProperties": false, "properties": { "atSimSec": { "type": "integer" }, "stationIndex": { "type": "integer" }, "durationSimSec": { "type": "integer" }, "mode": { "enum": ["stop-heartbeats", "api-offline"], "default": "stop-heartbeats" } } } },
+        "chargerDisconnectProbability": { "type": "number", "minimum": 0, "maximum": 1, "description": "Per charging session: probability the vehicle disconnects early (cancel VEHICLE_DISCONNECTED)." },
+        "chargerFaultProbability": { "type": "number", "minimum": 0, "maximum": 1, "description": "Per session: probability the charger faults mid-session (POST /chargers/{id}/fault)." }
+      }
+    }
+  },
+  "$defs": {
+    "distribution": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "value"], "additionalProperties": false, "properties": { "kind": { "const": "fixed" }, "value": { "type": "number" } } },
+        { "type": "object", "required": ["kind", "min", "max"], "additionalProperties": false, "properties": { "kind": { "const": "uniform" }, "min": { "type": "number" }, "max": { "type": "number" } } },
+        { "type": "object", "required": ["kind", "mean", "stddev", "min", "max"], "additionalProperties": false, "properties": { "kind": { "const": "normal" }, "mean": { "type": "number" }, "stddev": { "type": "number" }, "min": { "type": "number" }, "max": { "type": "number" } } }
+      ]
+    }
+  }
+}

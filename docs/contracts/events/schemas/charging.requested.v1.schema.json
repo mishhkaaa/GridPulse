@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/events/charging.requested.v1.schema.json",
+  "title": "charging.requested v1",
+  "description": "A charging session was accepted (durably stored). Re-published with a higher `attempt` when the session must be re-allocated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "producer",
+    "aggregateType",
+    "aggregateId",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event; used for consumer deduplication."
+    },
+    "eventType": {
+      "const": "charging.requested"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the state change committed."
+    },
+    "producer": {
+      "const": "Charging Session Service"
+    },
+    "aggregateType": {
+      "const": "Session"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Constant for the whole business flow."
+    },
+    "causationId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "eventId (or request id) that directly caused this event."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "vehicleId",
+        "initialSocPercent",
+        "targetSocPercent",
+        "departureAt",
+        "attempt",
+        "requestedAt"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stationId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initialSocPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "targetSocPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "departureAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

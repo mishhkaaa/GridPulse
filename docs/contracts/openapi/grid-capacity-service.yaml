@@ -1,0 +1,235 @@
+openapi: 3.1.0
+info:
+  title: Grid Capacity Service API
+  version: 1.0.0
+  description: |
+    Sole authority for feeder capacity and capacity reservations (owner Person 1). Direct port 8083.
+    Reservation lifecycle: HELD (TTL) -> CONFIRMED -> RELEASED(reason). A reservation counts against the feeder while HELD or CONFIRMED.
+    INVARIANT: for every feeder, sum(grantedKw of HELD+CONFIRMED reservations) <= capacityKw, always, including under concurrency.
+servers: [{ url: http://localhost:8083, description: direct }, { url: http://localhost:8080, description: via gateway }]
+tags: [{ name: feeders }, { name: reservations }]
+paths:
+  /api/v1/feeders:
+    post:
+      tags: [feeders]
+      operationId: createFeeder
+      summary: Create a feeder / transformer capacity pool
+      parameters: [{ $ref: "common.yaml#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeederCreate" }
+            example: { name: Feeder North, capacityKw: 500.0 }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Feeder" } } } }
+        "200": { description: Idempotent replay, content: { application/json: { schema: { $ref: "#/components/schemas/Feeder" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "422": { $ref: "common.yaml#/components/responses/UnprocessableIdempotency" }
+    get:
+      tags: [feeders]
+      operationId: listFeeders
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FeederPage" } } } }
+  /api/v1/feeders/{feederId}:
+    parameters: [{ name: feederId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [feeders]
+      operationId: getFeeder
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Feeder" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/feeders/{feederId}/capacity:
+    parameters: [{ name: feederId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    put:
+      tags: [feeders]
+      operationId: setFeederCapacity
+      summary: Change the capacity limit
+      description: |
+        Atomic. If newCapacityKw < committed power, curtailment runs inside the same DB transaction:
+        reservations are reduced (not below minKw) lowest priority first, then released with reason REVOKED_CAPACITY, until committed <= newCapacityKw.
+        Publishes grid.capacity.changed (+ grid.reservation.adjusted / grid.reservation.released) via the outbox.
+        Idempotent on (feederId, expectedVersion): a stale expectedVersion returns 409 CONFLICT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CapacityChange" }
+            example: { capacityKw: 400.0, reason: TRANSFORMER_DERATE, expectedVersion: 6 }
+      responses:
+        "200": { description: Applied, content: { application/json: { schema: { $ref: "#/components/schemas/CapacityChangeResult" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+  /api/v1/feeders/{feederId}/audit:
+    parameters: [{ name: feederId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [feeders]
+      operationId: auditFeeder
+      summary: Recompute committed power from reservation rows and compare with the stored counter
+      description: Read-only consistency probe used by tests and reconciliation. `consistent=false` is a P0 defect.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FeederAudit" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/reservations:
+    post:
+      tags: [reservations]
+      operationId: createReservation
+      summary: Reserve capacity (HELD)
+      description: |
+        Naturally idempotent on requestId (deterministic UUIDv5 of sessionId+attempt, chosen by the caller):
+        a repeat returns the existing reservation with 200 and never reserves twice.
+        Grants grantedKw = min(requestedKw, availableKw). If that is < minKw the request is rejected 409 INSUFFICIENT_CAPACITY and nothing is reserved.
+        Serialized per feeder by a row lock; completes in one DB transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReservationCreate" }
+            example:
+              requestId: 00006001-0000-4000-8000-000000006001
+              sessionId: 00003001-0000-4000-8000-000000003001
+              feederId: 00004001-0000-4000-8000-000000004001
+              requestedKw: 11.0
+              minKw: 3.7
+              priority: 50
+              ttlSec: 30
+      responses:
+        "201": { description: Reservation HELD, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
+        "200": { description: "Replay of requestId. Returns the stored reservation as-is, which may already be status RELEASED (e.g. expired); callers must check status and use a new requestId to retry.", content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+        "503": { $ref: "common.yaml#/components/responses/Unavailable" }
+    get:
+      tags: [reservations]
+      operationId: listReservations
+      summary: List reservations (used by dashboard and reconciliation)
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+        - { name: feederId, in: query, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+        - { name: sessionId, in: query, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/ReservationStatus" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReservationPage" } } } }
+  /api/v1/reservations/{reservationId}:
+    parameters: [{ name: reservationId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [reservations]
+      operationId: getReservation
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    delete:
+      tags: [reservations]
+      operationId: releaseReservation
+      summary: Release a reservation (idempotent)
+      description: Releasing an already RELEASED reservation returns 204. Publishes grid.reservation.released only on the first effective release.
+      parameters:
+        - name: reason
+          in: query
+          required: true
+          schema: { type: string, enum: [SESSION_ENDED, ALLOCATION_ABORTED, MANUAL_RECONCILIATION] }
+      responses:
+        "204": { description: Released }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/reservations/{reservationId}/confirm:
+    parameters: [{ name: reservationId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [reservations]
+      operationId: confirmReservation
+      summary: Confirm a HELD reservation (called by Charging Session Service)
+      description: |
+        HELD and not expired -> CONFIRMED (200). Already CONFIRMED -> 200 (idempotent).
+        Expired (expiresAt < now, even if the sweeper has not run yet) -> the reservation is released and 409 RESERVATION_EXPIRED is returned.
+        RELEASED -> 409 RESERVATION_RELEASED.
+      responses:
+        "200": { description: Confirmed, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+        "503": { $ref: "common.yaml#/components/responses/Unavailable" }
+components:
+  schemas:
+    ReservationStatus: { type: string, enum: [HELD, CONFIRMED, RELEASED] }
+    FeederCreate:
+      type: object
+      required: [name, capacityKw]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        capacityKw: { type: number, minimum: 0 }
+    Feeder:
+      type: object
+      required: [feederId, name, capacityKw, committedKw, availableKw, version, updatedAt]
+      properties:
+        feederId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        name: { type: string }
+        capacityKw: { type: number }
+        committedKw: { type: number, description: Sum of HELD+CONFIRMED grantedKw (maintained counter). }
+        availableKw: { type: number, description: capacityKw - committedKw. }
+        version: { type: integer }
+        updatedAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+    FeederPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Feeder" } } }
+    CapacityChange:
+      type: object
+      required: [capacityKw, reason]
+      properties:
+        capacityKw: { type: number, minimum: 0 }
+        reason: { type: string, enum: [CONFIGURED, TRANSFORMER_DERATE, RESTORED, SIMULATED_FAULT] }
+        expectedVersion: { type: integer }
+    CapacityChangeResult:
+      type: object
+      required: [feeder, curtailmentApplied, adjustedReservations, releasedReservations]
+      properties:
+        feeder: { $ref: "#/components/schemas/Feeder" }
+        curtailmentApplied: { type: boolean }
+        adjustedReservations: { type: integer }
+        releasedReservations: { type: integer }
+    FeederAudit:
+      type: object
+      required: [feederId, capacityKw, storedCommittedKw, recomputedCommittedKw, consistent]
+      properties:
+        feederId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        capacityKw: { type: number }
+        storedCommittedKw: { type: number }
+        recomputedCommittedKw: { type: number }
+        consistent: { type: boolean, description: "stored == recomputed AND recomputed <= capacityKw" }
+    ReservationCreate:
+      type: object
+      required: [requestId, sessionId, feederId, requestedKw, minKw, priority]
+      properties:
+        requestId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        feederId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        requestedKw: { type: number, exclusiveMinimum: 0 }
+        minKw: { type: number, exclusiveMinimum: 0, description: Must be <= requestedKw. Curtailment never reduces below this. }
+        priority: { type: integer, minimum: 0, maximum: 100, description: Higher = curtailed last. }
+        ttlSec: { type: integer, minimum: 5, maximum: 300, default: 30 }
+    Reservation:
+      type: object
+      required: [reservationId, requestId, sessionId, feederId, grantedKw, minKw, priority, status, createdAt]
+      properties:
+        reservationId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        requestId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        feederId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        grantedKw: { type: number }
+        minKw: { type: number }
+        priority: { type: integer }
+        status: { $ref: "#/components/schemas/ReservationStatus" }
+        releaseReason: { type: [string, "null"], enum: [SESSION_ENDED, EXPIRED, REVOKED_CAPACITY, ALLOCATION_ABORTED, MANUAL_RECONCILIATION, null] }
+        expiresAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        confirmedAt: { oneOf: [{ $ref: "common.yaml#/components/schemas/Timestamp" }, { type: "null" }] }
+        createdAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+    ReservationPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Reservation" } } }

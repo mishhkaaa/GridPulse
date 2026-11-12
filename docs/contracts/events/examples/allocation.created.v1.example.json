@@ -1,0 +1,24 @@
+{
+  "eventId": "0000900a-0000-4000-8000-00000000900a",
+  "eventType": "allocation.created",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Allocation Service",
+  "aggregateType": "Session",
+  "aggregateId": "00003001-0000-4000-8000-000000003001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "allocationId": "00006001-0000-4000-8000-000000006001",
+    "sessionId": "00003001-0000-4000-8000-000000003001",
+    "vehicleId": "00001001-0000-4000-8000-000000001001",
+    "stationId": "00002001-0000-4000-8000-000000002001",
+    "chargerId": "00002101-0000-4000-8000-000000002101",
+    "feederId": "00004001-0000-4000-8000-000000004001",
+    "reservationId": "00005001-0000-4000-8000-000000005001",
+    "grantedPowerKw": 7.2,
+    "energyRequestedKwh": 24.0,
+    "reservationExpiresAt": "2026-11-13T09:00:30Z",
+    "algorithmVersion": "deadline-weighted-1"
+  }
+}

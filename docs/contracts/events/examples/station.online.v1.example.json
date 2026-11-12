@@ -1,0 +1,16 @@
+{
+  "eventId": "00009004-0000-4000-8000-000000009004",
+  "eventType": "station.online",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Station Service",
+  "aggregateType": "Station",
+  "aggregateId": "00002001-0000-4000-8000-000000002001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "stationId": "00002001-0000-4000-8000-000000002001",
+    "feederId": "00004001-0000-4000-8000-000000004001",
+    "recoveredAt": "2026-11-13T09:22:00Z"
+  }
+}

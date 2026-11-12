@@ -1,0 +1,22 @@
+{
+  "eventId": "00009011-0000-4000-8000-000000009011",
+  "eventType": "charging.failed",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Charging Session Service",
+  "aggregateType": "Session",
+  "aggregateId": "00003001-0000-4000-8000-000000003001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "sessionId": "00003001-0000-4000-8000-000000003001",
+    "vehicleId": "00001001-0000-4000-8000-000000001001",
+    "stationId": "00002001-0000-4000-8000-000000002001",
+    "chargerId": "00002101-0000-4000-8000-000000002101",
+    "feederId": "00004001-0000-4000-8000-000000004001",
+    "reservationId": "00005001-0000-4000-8000-000000005001",
+    "reason": "ALLOCATION_ATTEMPTS_EXHAUSTED",
+    "previousStatus": "REQUESTED",
+    "failedAt": "2026-11-13T11:10:00Z"
+  }
+}

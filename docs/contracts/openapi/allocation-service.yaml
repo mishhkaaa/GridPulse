@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: Allocation Service API
+  version: 1.0.0
+  description: |
+    Computes power allocations and drives the reserve-then-claim protocol (owner Person 1). Direct port 8084.
+    Mostly event-driven (consumes charging.requested); the REST surface is for observation and policy tuning.
+    The Allocation Service can never commit capacity itself - only Grid Capacity Service can.
+servers: [{ url: http://localhost:8084, description: direct }, { url: http://localhost:8080, description: via gateway }]
+tags: [{ name: allocations }, { name: policy }]
+paths:
+  /api/v1/allocations:
+    get:
+      tags: [allocations]
+      operationId: listAllocations
+      summary: List allocation decisions
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+        - { name: sessionId, in: query, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+        - { name: outcome, in: query, schema: { $ref: "#/components/schemas/Outcome" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AllocationPage" } } } }
+  /api/v1/allocations/{allocationId}:
+    parameters: [{ name: allocationId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [allocations]
+      operationId: getAllocation
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Allocation" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/allocations/queue:
+    get:
+      tags: [allocations]
+      operationId: getAllocationQueue
+      summary: Requests currently waiting for capacity or a charger, in evaluation order
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/QueuedRequest" } } } } } } }
+  /api/v1/policy:
+    get:
+      tags: [policy]
+      operationId: getPolicy
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Policy" } } } }
+    put:
+      tags: [policy]
+      operationId: updatePolicy
+      summary: Update algorithm weights/limits (takes effect for the next evaluation)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Policy" } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Policy" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+components:
+  schemas:
+    Outcome: { type: string, enum: [CREATED, REJECTED_RETRYABLE, REJECTED_FINAL, ABORTED] }
+    Allocation:
+      type: object
+      required: [allocationId, sessionId, attempt, outcome, decidedAt, algorithmVersion]
+      properties:
+        allocationId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        attempt: { type: integer }
+        outcome: { $ref: "#/components/schemas/Outcome" }
+        rejectionReason: { type: [string, "null"] }
+        stationId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        chargerId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        feederId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        reservationId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        proposedPowerKw: { type: [number, "null"] }
+        grantedPowerKw: { type: [number, "null"] }
+        energyRequestedKwh: { type: [number, "null"] }
+        algorithmVersion: { type: string }
+        decidedAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+    AllocationPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Allocation" } } }
+    QueuedRequest:
+      type: object
+      required: [sessionId, attempt, priorityScore, waitingSince, departureAt]
+      properties:
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        attempt: { type: integer }
+        priorityScore: { type: number }
+        waitingSince: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        departureAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        lastRejectionReason: { type: [string, "null"] }
+    Policy:
+      type: object
+      required: [algorithm, urgencyWeight, priorityClassWeight, waitTimeWeight, minChargePowerKw, reservationTtlSec, maxAttempts, retryTickSec]
+      properties:
+        algorithm: { type: string, enum: [DEADLINE_WEIGHTED, FIRST_COME_FIRST_SERVED], default: DEADLINE_WEIGHTED }
+        urgencyWeight: { type: number, minimum: 0 }
+        priorityClassWeight: { type: number, minimum: 0 }
+        waitTimeWeight: { type: number, minimum: 0 }
+        minChargePowerKw: { type: number, exclusiveMinimum: 0, description: Floor used as minKw when reserving. }
+        reservationTtlSec: { type: integer, minimum: 5, maximum: 300 }
+        maxAttempts: { type: integer, minimum: 1 }
+        retryTickSec: { type: integer, minimum: 1 }

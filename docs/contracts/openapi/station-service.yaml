@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: Station Service API
+  version: 1.0.0
+  description: |
+    Stations, chargers, availability and exclusive charger claims (owner Person 2). Direct port 8082.
+    Charger claim lifecycle: HELD (TTL) -> CONFIRMED (on charging.started) -> RELEASED (terminal session event, explicit DELETE, or TTL expiry of a HELD claim).
+servers: [{ url: http://localhost:8082, description: direct }, { url: http://localhost:8080, description: via gateway }]
+tags: [{ name: stations }, { name: chargers }, { name: claims }]
+paths:
+  /api/v1/stations:
+    post:
+      tags: [stations]
+      operationId: registerStation
+      summary: Register a station with its chargers
+      parameters: [{ $ref: "common.yaml#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationCreate" }
+            example:
+              name: Station Alpha
+              feederId: 00004001-0000-4000-8000-000000004001
+              chargers: [{ maxPowerKw: 22.0, connectorType: CCS2 }, { maxPowerKw: 11.0, connectorType: TYPE2 }]
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
+        "200": { description: Idempotent replay, content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "422": { $ref: "common.yaml#/components/responses/UnprocessableIdempotency" }
+    get:
+      tags: [stations]
+      operationId: listStations
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/StationStatus" } }
+        - { name: feederId, in: query, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
+  /api/v1/stations/{stationId}:
+    parameters: [{ name: stationId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [stations]
+      operationId: getStation
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/stations/{stationId}/heartbeat:
+    parameters: [{ name: stationId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [stations]
+      operationId: stationHeartbeat
+      summary: Record a liveness heartbeat (Redis-backed, not persisted to PostgreSQL)
+      description: A heartbeat for an OFFLINE station triggers station.online (unless it was taken offline with reason MANUAL).
+      responses:
+        "204": { description: Recorded }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/stations/{stationId}/offline:
+    parameters: [{ name: stationId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [stations]
+      operationId: setStationOffline
+      summary: Operator/fault-injection - take station offline (reason MANUAL)
+      responses:
+        "200": { description: Station is OFFLINE (idempotent), content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/stations/{stationId}/online:
+    parameters: [{ name: stationId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [stations]
+      operationId: setStationOnline
+      summary: Operator - bring station online
+      responses:
+        "200": { description: Station is ONLINE (idempotent), content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/chargers/{chargerId}:
+    parameters: [{ name: chargerId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [chargers]
+      operationId: getCharger
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Charger" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/chargers/{chargerId}/fault:
+    parameters: [{ name: chargerId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [chargers]
+      operationId: faultCharger
+      summary: Mark a charger FAULTED (fault injection / disconnection)
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string, enum: [HARDWARE_FAULT, TELEMETRY_SILENT, DISCONNECTED], default: HARDWARE_FAULT } } } } }
+      responses:
+        "200": { description: Charger FAULTED (idempotent), content: { application/json: { schema: { $ref: "#/components/schemas/Charger" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/chargers/{chargerId}/recover:
+    parameters: [{ name: chargerId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [chargers]
+      operationId: recoverCharger
+      responses:
+        "200": { description: Charger usable again (idempotent), content: { application/json: { schema: { $ref: "#/components/schemas/Charger" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/chargers/{chargerId}/claims:
+    parameters: [{ name: chargerId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [claims]
+      operationId: claimCharger
+      summary: Claim a charger exclusively for a session (called by Allocation Service)
+      description: |
+        Naturally idempotent on sessionId: the same (chargerId, sessionId) returns the existing claim with 200.
+        If the charger is held by a different session, is OFFLINE/FAULTED, or its station is OFFLINE: 409 CHARGER_UNAVAILABLE.
+        Exclusivity is enforced by a partial unique index on (charger_id) WHERE status IN ('HELD','CONFIRMED').
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClaimCreate" }
+            example: { sessionId: 00003001-0000-4000-8000-000000003001, ttlSec: 60 }
+      responses:
+        "201": { description: Claim created (HELD), content: { application/json: { schema: { $ref: "#/components/schemas/Claim" } } } }
+        "200": { description: Existing claim for the same session, content: { application/json: { schema: { $ref: "#/components/schemas/Claim" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+        "503": { $ref: "common.yaml#/components/responses/Unavailable" }
+  /api/v1/chargers/{chargerId}/claims/{sessionId}:
+    parameters:
+      - { name: chargerId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+      - { name: sessionId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+    delete:
+      tags: [claims]
+      operationId: releaseClaim
+      summary: Release a claim (idempotent)
+      responses:
+        "204": { description: Released or already released/non-existent for this session }
+  /api/v1/claims:
+    get:
+      tags: [claims]
+      operationId: listClaims
+      summary: List claims (used by reconciliation)
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/ClaimStatus" } }
+        - { name: sessionId, in: query, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ClaimPage" } } } }
+components:
+  schemas:
+    StationStatus: { type: string, enum: [ONLINE, OFFLINE] }
+    ChargerStatus: { type: string, enum: [AVAILABLE, OCCUPIED, FAULTED, OFFLINE], description: "Derived: FAULTED if charger faulted; OFFLINE if station offline; OCCUPIED if an active claim exists; else AVAILABLE." }
+    ClaimStatus: { type: string, enum: [HELD, CONFIRMED, RELEASED] }
+    ChargerCreate:
+      type: object
+      required: [maxPowerKw, connectorType]
+      properties:
+        maxPowerKw: { type: number, exclusiveMinimum: 0, maximum: 350 }
+        connectorType: { $ref: "common.yaml#/components/schemas/ConnectorType" }
+    StationCreate:
+      type: object
+      required: [name, feederId, chargers]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        feederId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        chargers: { type: array, minItems: 1, maxItems: 50, items: { $ref: "#/components/schemas/ChargerCreate" } }
+    Charger:
+      allOf:
+        - { $ref: "#/components/schemas/ChargerCreate" }
+        - type: object
+          required: [chargerId, stationId, status]
+          properties:
+            chargerId: { $ref: "common.yaml#/components/schemas/Uuid" }
+            stationId: { $ref: "common.yaml#/components/schemas/Uuid" }
+            status: { $ref: "#/components/schemas/ChargerStatus" }
+    Station:
+      type: object
+      required: [stationId, name, feederId, status, chargers, createdAt]
+      properties:
+        stationId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        name: { type: string }
+        feederId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        status: { $ref: "#/components/schemas/StationStatus" }
+        chargers: { type: array, items: { $ref: "#/components/schemas/Charger" } }
+        createdAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+    StationPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Station" } } }
+    ClaimCreate:
+      type: object
+      required: [sessionId]
+      properties:
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        ttlSec: { type: integer, minimum: 5, maximum: 600, default: 60 }
+    Claim:
+      type: object
+      required: [chargerId, sessionId, status, createdAt]
+      properties:
+        chargerId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        status: { $ref: "#/components/schemas/ClaimStatus" }
+        expiresAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        createdAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+    ClaimPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Claim" } } }

@@ -1,0 +1,16 @@
+{
+  "eventId": "00009006-0000-4000-8000-000000009006",
+  "eventType": "charger.recovered",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Station Service",
+  "aggregateType": "Charger",
+  "aggregateId": "00002101-0000-4000-8000-000000002101",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "chargerId": "00002101-0000-4000-8000-000000002101",
+    "stationId": "00002001-0000-4000-8000-000000002001",
+    "recoveredAt": "2026-11-13T09:22:00Z"
+  }
+}

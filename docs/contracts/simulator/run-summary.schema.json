@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/simulator/run-summary.schema.json",
+  "title": "GridPulse simulator run summary (output: summary.json next to actions.ndjson)",
+  "type": "object",
+  "required": ["runId", "scenarioName", "scenarioSha256", "actionPlanSha256", "seed", "speed", "wallStartedAt", "wallFinishedAt", "simDurationSec", "counts", "http"],
+  "properties": {
+    "runId": { "type": "string", "format": "uuid" },
+    "scenarioName": { "type": "string" },
+    "scenarioSha256": { "type": "string", "description": "Hash of the canonical scenario JSON." },
+    "actionPlanSha256": { "type": "string", "description": "Hash of the ordered (simTime, kind, subject) action list. Identical scenario + seed must give an identical value; independent of service responses. This is the determinism check used by tests." },
+    "seed": { "type": "integer" },
+    "speed": { "type": "number" },
+    "wallStartedAt": { "type": "string", "format": "date-time" },
+    "wallFinishedAt": { "type": "string", "format": "date-time" },
+    "simDurationSec": { "type": "number" },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "vehiclesRegistered": { "type": "integer" }, "stationsRegistered": { "type": "integer" }, "feedersCreated": { "type": "integer" },
+        "sessionsRequested": { "type": "integer" }, "sessionsCancelled": { "type": "integer" },
+        "faultsInjected": { "type": "integer" }, "telemetryReadingsSent": { "type": "integer" }, "telemetrySendErrors": { "type": "integer" }
+      }
+    },
+    "http": {
+      "type": "object",
+      "properties": {
+        "requests": { "type": "integer" }, "errors": { "type": "integer" },
+        "statusCounts": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "latencyMs": { "type": "object", "properties": { "p50": { "type": "number" }, "p95": { "type": "number" }, "p99": { "type": "number" } } }
+      }
+    }
+  }
+}

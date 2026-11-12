@@ -1,0 +1,19 @@
+{
+  "eventId": "00009008-0000-4000-8000-000000009008",
+  "eventType": "grid.reservation.adjusted",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Grid Capacity Service",
+  "aggregateType": "Feeder",
+  "aggregateId": "00004001-0000-4000-8000-000000004001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "reservationId": "00005001-0000-4000-8000-000000005001",
+    "sessionId": "00003001-0000-4000-8000-000000003001",
+    "feederId": "00004001-0000-4000-8000-000000004001",
+    "previousKw": 7.2,
+    "newKw": 5.0,
+    "reason": "CAPACITY_CURTAILMENT"
+  }
+}

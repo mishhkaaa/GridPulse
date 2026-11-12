@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/events/allocation.created.v1.schema.json",
+  "title": "allocation.created v1",
+  "description": "Allocation succeeded: charger claimed (HELD) and grid capacity reserved (HELD).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "producer",
+    "aggregateType",
+    "aggregateId",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event; used for consumer deduplication."
+    },
+    "eventType": {
+      "const": "allocation.created"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the state change committed."
+    },
+    "producer": {
+      "const": "Allocation Service"
+    },
+    "aggregateType": {
+      "const": "Session"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Constant for the whole business flow."
+    },
+    "causationId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "eventId (or request id) that directly caused this event."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allocationId",
+        "sessionId",
+        "vehicleId",
+        "stationId",
+        "chargerId",
+        "feederId",
+        "reservationId",
+        "grantedPowerKw",
+        "energyRequestedKwh",
+        "reservationExpiresAt",
+        "algorithmVersion"
+      ],
+      "properties": {
+        "allocationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "chargerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "feederId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reservationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "grantedPowerKw": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "energyRequestedKwh": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "reservationExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "algorithmVersion": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

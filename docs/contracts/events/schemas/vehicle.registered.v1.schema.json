@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/events/vehicle.registered.v1.schema.json",
+  "title": "vehicle.registered v1",
+  "description": "A vehicle was registered.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "producer",
+    "aggregateType",
+    "aggregateId",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event; used for consumer deduplication."
+    },
+    "eventType": {
+      "const": "vehicle.registered"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the state change committed."
+    },
+    "producer": {
+      "const": "Vehicle Service"
+    },
+    "aggregateType": {
+      "const": "Vehicle"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Constant for the whole business flow."
+    },
+    "causationId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "eventId (or request id) that directly caused this event."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vehicleId",
+        "registrationNumber",
+        "batteryCapacityKwh",
+        "maxChargePowerKw",
+        "connectorType",
+        "priorityClass"
+      ],
+      "properties": {
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "registrationNumber": {
+          "type": "string",
+          "minLength": 1
+        },
+        "batteryCapacityKwh": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxChargePowerKw": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "connectorType": {
+          "enum": [
+            "CCS2",
+            "TYPE2",
+            "CHADEMO"
+          ]
+        },
+        "priorityClass": {
+          "enum": [
+            "STANDARD",
+            "PRIORITY",
+            "EMERGENCY"
+          ]
+        }
+      }
+    }
+  }
+}

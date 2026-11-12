@@ -1,0 +1,20 @@
+{
+  "eventId": "00009016-0000-4000-8000-000000009016",
+  "eventType": "incident.resolved",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Incident & Recovery Service",
+  "aggregateType": "Incident",
+  "aggregateId": "00007001-0000-4000-8000-000000007001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "incidentId": "00007001-0000-4000-8000-000000007001",
+    "type": "STATION_OUTAGE",
+    "subjectType": "STATION",
+    "subjectId": "00002001-0000-4000-8000-000000002001",
+    "resolvedAt": "2026-11-13T09:21:35Z",
+    "resolution": "AUTO_RECOVERED",
+    "timeToRecoverSec": 95.0
+  }
+}

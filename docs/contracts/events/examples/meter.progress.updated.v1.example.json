@@ -1,0 +1,21 @@
+{
+  "eventId": "00009014-0000-4000-8000-000000009014",
+  "eventType": "meter.progress.updated",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Metering Service",
+  "aggregateType": "ChargingSession",
+  "aggregateId": "00003001-0000-4000-8000-000000003001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "sessionId": "00003001-0000-4000-8000-000000003001",
+    "chargerId": "00002101-0000-4000-8000-000000002101",
+    "feederId": "00004001-0000-4000-8000-000000004001",
+    "deliveredEnergyKwh": 3.4,
+    "socPercent": 26.5,
+    "powerKw": 7.2,
+    "lastSeq": 42,
+    "measuredAt": "2026-11-13T09:05:00Z"
+  }
+}

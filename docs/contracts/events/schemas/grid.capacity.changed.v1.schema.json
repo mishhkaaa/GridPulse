@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/events/grid.capacity.changed.v1.schema.json",
+  "title": "grid.capacity.changed v1",
+  "description": "Feeder capacity limit changed. If it was reduced below committed power, curtailment was already applied in the same DB transaction (`curtailmentApplied=true`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "producer",
+    "aggregateType",
+    "aggregateId",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event; used for consumer deduplication."
+    },
+    "eventType": {
+      "const": "grid.capacity.changed"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the state change committed."
+    },
+    "producer": {
+      "const": "Grid Capacity Service"
+    },
+    "aggregateType": {
+      "const": "Feeder"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Constant for the whole business flow."
+    },
+    "causationId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "eventId (or request id) that directly caused this event."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feederId",
+        "feederVersion",
+        "previousCapacityKw",
+        "newCapacityKw",
+        "committedKw",
+        "availableKw",
+        "reason",
+        "curtailmentApplied"
+      ],
+      "properties": {
+        "feederId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "feederVersion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "previousCapacityKw": {
+          "type": "number",
+          "minimum": 0
+        },
+        "newCapacityKw": {
+          "type": "number",
+          "minimum": 0
+        },
+        "committedKw": {
+          "type": "number",
+          "minimum": 0
+        },
+        "availableKw": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reason": {
+          "enum": [
+            "CONFIGURED",
+            "TRANSFORMER_DERATE",
+            "RESTORED",
+            "SIMULATED_FAULT"
+          ]
+        },
+        "curtailmentApplied": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

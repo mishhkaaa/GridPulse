@@ -1,0 +1,152 @@
+openapi: 3.1.0
+info:
+  title: Charging Session Service API
+  version: 1.0.0
+  description: |
+    Authoritative owner of the charging session lifecycle (owner Person 1). Direct port 8085.
+    State machine: REQUESTED, WAITING, RESERVED, CHARGING, PAUSED, COMPLETED, FAILED, CANCELLED (see docs/architecture/05-consistency-and-transactions.md section 3).
+    Creating a session returns 202: the request is durably stored and charging.requested is guaranteed to be published (outbox), but allocation happens asynchronously.
+servers: [{ url: http://localhost:8085, description: direct }, { url: http://localhost:8080, description: via gateway }]
+tags: [{ name: sessions }]
+paths:
+  /api/v1/sessions:
+    post:
+      tags: [sessions]
+      operationId: requestCharging
+      summary: Request a charging session
+      parameters: [{ $ref: "common.yaml#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SessionCreate" }
+            example:
+              vehicleId: 00001001-0000-4000-8000-000000001001
+              stationId: 00002001-0000-4000-8000-000000002001
+              initialSocPercent: 20
+              targetSocPercent: 80
+              departureAt: "2026-11-13T18:00:00Z"
+      responses:
+        "202":
+          description: Accepted (status REQUESTED). Poll GET /sessions/{id} or watch the dashboard.
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } }
+        "200": { description: Idempotent replay of an earlier identical request., content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "409": { description: Vehicle already has a non-terminal session (CONFLICT)., content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } } }
+        "422": { $ref: "common.yaml#/components/responses/UnprocessableIdempotency" }
+    get:
+      tags: [sessions]
+      operationId: listSessions
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/SessionStatus" } }
+        - { name: vehicleId, in: query, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+        - { name: stationId, in: query, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+        - { name: activeOnly, in: query, description: "true = non-terminal statuses only", schema: { type: boolean } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionPage" } } } }
+  /api/v1/sessions/{sessionId}:
+    parameters: [{ name: sessionId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [sessions]
+      operationId: getSession
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/sessions/{sessionId}/transitions:
+    parameters: [{ name: sessionId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [sessions]
+      operationId: getSessionTransitions
+      summary: Audit trail of state transitions (append-only)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Transition" } } } } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/sessions/{sessionId}/cancel:
+    parameters: [{ name: sessionId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [sessions]
+      operationId: cancelSession
+      summary: Cancel (user, vehicle disconnect, operator, reconciliation)
+      description: Allowed from any non-terminal state. Cancelling an already CANCELLED session returns 200 (idempotent); cancelling COMPLETED/FAILED returns 409 INVALID_STATE_TRANSITION.
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string, enum: [USER_CANCELLED, VEHICLE_DISCONNECTED, OPERATOR, RECONCILIATION], default: USER_CANCELLED } } } } }
+      responses:
+        "200": { description: Cancelled, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+  /api/v1/sessions/{sessionId}/pause:
+    parameters: [{ name: sessionId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [sessions]
+      operationId: pauseSession
+      summary: Vehicle-requested pause (CHARGING -> PAUSED, reason VEHICLE_REQUEST)
+      responses:
+        "200": { description: Paused (idempotent if already PAUSED), content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+  /api/v1/sessions/{sessionId}/resume:
+    parameters: [{ name: sessionId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [sessions]
+      operationId: resumeSession
+      summary: Resume a PAUSED session whose reservation is still CONFIRMED
+      description: If the reservation was lost the session moves to WAITING instead and the response status is WAITING.
+      responses:
+        "200": { description: CHARGING (or WAITING if reservation lost), content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+components:
+  schemas:
+    SessionStatus: { type: string, enum: [REQUESTED, WAITING, RESERVED, CHARGING, PAUSED, COMPLETED, FAILED, CANCELLED] }
+    SessionCreate:
+      type: object
+      required: [vehicleId, initialSocPercent, targetSocPercent, departureAt]
+      properties:
+        vehicleId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        stationId: { description: Optional preference; absent = any station Allocation chooses., oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        initialSocPercent: { $ref: "common.yaml#/components/schemas/SocPercent" }
+        targetSocPercent: { $ref: "common.yaml#/components/schemas/SocPercent", description: Must be > initialSocPercent. }
+        departureAt: { $ref: "common.yaml#/components/schemas/Timestamp", description: Must be in the future (simulated time when the simulator drives the clock - see simulator docs). }
+    Session:
+      type: object
+      required: [sessionId, vehicleId, status, initialSocPercent, targetSocPercent, departureAt, attempt, version, createdAt, updatedAt]
+      properties:
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        vehicleId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        status: { $ref: "#/components/schemas/SessionStatus" }
+        statusReason: { type: [string, "null"] }
+        stationId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        chargerId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        feederId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        reservationId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        allocatedPowerKw: { type: [number, "null"] }
+        energyRequestedKwh: { type: [number, "null"] }
+        deliveredEnergyKwh: { type: number }
+        currentSocPercent: { type: number }
+        initialSocPercent: { type: number }
+        targetSocPercent: { type: number }
+        departureAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        attempt: { type: integer }
+        version: { type: integer, description: Optimistic-lock version. }
+        createdAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        startedAt: { oneOf: [{ $ref: "common.yaml#/components/schemas/Timestamp" }, { type: "null" }] }
+        endedAt: { oneOf: [{ $ref: "common.yaml#/components/schemas/Timestamp" }, { type: "null" }] }
+    SessionPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Session" } } }
+    Transition:
+      type: object
+      required: [fromStatus, toStatus, trigger, at]
+      properties:
+        fromStatus: { type: [string, "null"] }
+        toStatus: { type: string }
+        trigger: { type: string, description: "Event type or API call that caused it, e.g. allocation.created or POST /cancel" }
+        reason: { type: [string, "null"] }
+        causationId: { oneOf: [{ $ref: "common.yaml#/components/schemas/Uuid" }, { type: "null" }] }
+        at: { $ref: "common.yaml#/components/schemas/Timestamp" }

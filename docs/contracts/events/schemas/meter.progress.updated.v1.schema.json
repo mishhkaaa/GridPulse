@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gridpulse.local/events/meter.progress.updated.v1.schema.json",
+  "title": "meter.progress.updated v1",
+  "description": "Roll-up of the latest reading per session, emitted at most once per `metering.progress.min-interval-sec` of wall-clock time per session.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "producer",
+    "aggregateType",
+    "aggregateId",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event; used for consumer deduplication."
+    },
+    "eventType": {
+      "const": "meter.progress.updated"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the state change committed."
+    },
+    "producer": {
+      "const": "Metering Service"
+    },
+    "aggregateType": {
+      "const": "ChargingSession"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Constant for the whole business flow."
+    },
+    "causationId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "eventId (or request id) that directly caused this event."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "chargerId",
+        "feederId",
+        "deliveredEnergyKwh",
+        "socPercent",
+        "powerKw",
+        "lastSeq",
+        "measuredAt"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "chargerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "feederId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "deliveredEnergyKwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "socPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "powerKw": {
+          "type": "number",
+          "minimum": 0
+        },
+        "lastSeq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "measuredAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "eventId": "0000900c-0000-4000-8000-00000000900c",
+  "eventType": "charging.requested",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Charging Session Service",
+  "aggregateType": "Session",
+  "aggregateId": "00003001-0000-4000-8000-000000003001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "sessionId": "00003001-0000-4000-8000-000000003001",
+    "vehicleId": "00001001-0000-4000-8000-000000001001",
+    "stationId": "00002001-0000-4000-8000-000000002001",
+    "initialSocPercent": 20,
+    "targetSocPercent": 80,
+    "departureAt": "2026-11-13T18:00:00Z",
+    "attempt": 1,
+    "requestedAt": "2026-11-13T09:00:00Z"
+  }
+}

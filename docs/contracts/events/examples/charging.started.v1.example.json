@@ -1,0 +1,22 @@
+{
+  "eventId": "0000900d-0000-4000-8000-00000000900d",
+  "eventType": "charging.started",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Charging Session Service",
+  "aggregateType": "Session",
+  "aggregateId": "00003001-0000-4000-8000-000000003001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "sessionId": "00003001-0000-4000-8000-000000003001",
+    "vehicleId": "00001001-0000-4000-8000-000000001001",
+    "stationId": "00002001-0000-4000-8000-000000002001",
+    "chargerId": "00002101-0000-4000-8000-000000002101",
+    "feederId": "00004001-0000-4000-8000-000000004001",
+    "reservationId": "00005001-0000-4000-8000-000000005001",
+    "allocatedPowerKw": 7.2,
+    "energyRequestedKwh": 24.0,
+    "startedAt": "2026-11-13T09:00:05Z"
+  }
+}

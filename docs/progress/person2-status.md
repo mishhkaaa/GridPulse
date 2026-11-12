@@ -1,0 +1,34 @@
+# Person 2 Status
+
+Owner: Person 2. Update after each working session. Never write "tests pass" unless you ran them; paste the command.
+
+## Task board (IDs from [person2-plan](../development/person2-plan.md))
+
+| Task | State | Notes / evidence |
+|---|---|---|
+| SH-01 review of architecture | not started | |
+| SH-02 baseline verification (Kafka/OTel part) | not started | |
+| P2-01 Vehicle Service | not started | |
+| P2-03 messaging library | not started | |
+| P2-02 Station Service | not started | |
+| P2-04 Station liveness | not started | |
+| P2-05 Metering ingest | not started | |
+| P2-06 Metering progress/API | not started | |
+| P2-07 Simulator core | not started | |
+| P2-08 Simulator physics/telemetry | not started | |
+| P2-09 Scenario library | not started | |
+| P2-10 Incident core | not started | |
+| P2-11 Reconciliation R1-R5 | not started | |
+| P2-12 DLQ replay + offset tooling | not started | |
+| P2-14 Kafka dashboard | not started | |
+| P2-15 Chaos tooling (Exp 5) | not started | |
+| P2-16 Recovery validation (Exp 6) | not started | |
+| P2-17 Soak runner (Exp 4) | not started | |
+| P2-18 Chaos dashboard | not started | |
+| SH-03..SH-12 (P2 shares) | not started | |
+
+## Log
+- 2026-11-13: Initialization session (Claude Code, on behalf of Person 2) produced the architecture, contracts, infrastructure skeleton and verified the compose stack locally. Nothing committed or pushed.
+
+## Blockers / questions for Person 1
+- OD-00: please review ADR-0001..0015 and the Grid/Session/Allocation service docs, especially [05](../architecture/05-consistency-and-transactions.md).

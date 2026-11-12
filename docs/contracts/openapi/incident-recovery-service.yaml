@@ -1,0 +1,169 @@
+openapi: 3.1.0
+info:
+  title: Incident & Recovery Service API
+  version: 1.0.0
+  description: |
+    Incident lifecycle, cross-service reconciliation and DLQ replay (owner Person 2). Direct port 8087.
+    This service never writes into other services' data: all repairs go through the owner's public API
+    (e.g. DELETE /api/v1/reservations/{id}?reason=MANUAL_RECONCILIATION on Grid Capacity Service).
+servers: [{ url: http://localhost:8087, description: direct }, { url: http://localhost:8080, description: via gateway }]
+tags: [{ name: incidents }, { name: reconciliation }, { name: dlq }]
+paths:
+  /api/v1/incidents:
+    get:
+      tags: [incidents]
+      operationId: listIncidents
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/IncidentStatus" } }
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/IncidentType" } }
+        - { name: subjectId, in: query, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentPage" } } } }
+  /api/v1/incidents/{incidentId}:
+    parameters: [{ name: incidentId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [incidents]
+      operationId: getIncident
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Incident" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/incidents/{incidentId}/resolve:
+    parameters: [{ name: incidentId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    post:
+      tags: [incidents]
+      operationId: resolveIncident
+      summary: Manually resolve an incident (idempotent)
+      responses:
+        "200": { description: RESOLVED, content: { application/json: { schema: { $ref: "#/components/schemas/Incident" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/reconciliation/runs:
+    post:
+      tags: [reconciliation]
+      operationId: startReconciliation
+      summary: Start a reconciliation run now (the scheduled job uses the same code path)
+      description: Only one run executes at a time; a concurrent request returns 409 CONFLICT with the running run's id in `detail`.
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { dryRun: { type: boolean, default: false } } } } }
+      responses:
+        "202": { description: Started, content: { application/json: { schema: { $ref: "#/components/schemas/ReconciliationRun" } } } }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+    get:
+      tags: [reconciliation]
+      operationId: listReconciliationRuns
+      parameters:
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/ReconciliationRun" } } } } } } }
+  /api/v1/reconciliation/runs/{runId}:
+    parameters: [{ name: runId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [reconciliation]
+      operationId: getReconciliationRun
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReconciliationRun" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/dlq:
+    get:
+      tags: [dlq]
+      operationId: listDlqTopics
+      summary: Dead-letter topics with message counts and oldest message age
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DlqTopic" } } } } } } }
+  /api/v1/dlq/{topic}/replay:
+    parameters: [{ name: topic, in: path, required: true, description: "The DLQ topic, e.g. gridpulse.session.events.v1.dlq", schema: { type: string } }]
+    post:
+      tags: [dlq]
+      operationId: replayDlq
+      summary: Re-publish dead-lettered records to their original topic
+      description: |
+        Records are re-published with header x-replay=true to the original topic (key preserved).
+        Consumers are idempotent so a repeated replay is safe. Replay is bounded by maxRecords and is itself idempotent per (partition, offset) via a replay ledger.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplayRequest" }
+            example: { partition: 0, fromOffset: 120, maxRecords: 100 }
+      responses:
+        "202": { description: Replay started, content: { application/json: { schema: { $ref: "#/components/schemas/ReplayStatus" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/replays/{replayId}:
+    parameters: [{ name: replayId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [dlq]
+      operationId: getReplay
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReplayStatus" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+components:
+  schemas:
+    IncidentStatus: { type: string, enum: [OPEN, MITIGATING, RESOLVED] }
+    IncidentType: { type: string, enum: [STATION_OUTAGE, CHARGER_FAULT, CAPACITY_REDUCTION, TELEMETRY_SILENT, SESSION_STUCK, CONSUMER_DLQ, RESERVATION_ORPHAN] }
+    Incident:
+      type: object
+      required: [incidentId, type, severity, status, subjectType, subjectId, openedAt, summary]
+      properties:
+        incidentId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        type: { $ref: "#/components/schemas/IncidentType" }
+        severity: { type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL] }
+        status: { $ref: "#/components/schemas/IncidentStatus" }
+        subjectType: { type: string, enum: [STATION, CHARGER, FEEDER, SESSION, TOPIC] }
+        subjectId: { type: string }
+        summary: { type: string }
+        openedAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        resolvedAt: { oneOf: [{ $ref: "common.yaml#/components/schemas/Timestamp" }, { type: "null" }] }
+        resolution: { type: [string, "null"], enum: [AUTO_RECOVERED, REPAIRED_BY_RECONCILIATION, MANUAL, null] }
+        timeToRecoverSec: { type: [number, "null"] }
+    IncidentPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Incident" } } }
+    ReconciliationRun:
+      type: object
+      required: [runId, status, dryRun, startedAt]
+      properties:
+        runId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        status: { type: string, enum: [RUNNING, COMPLETED, FAILED] }
+        dryRun: { type: boolean }
+        startedAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        finishedAt: { oneOf: [{ $ref: "common.yaml#/components/schemas/Timestamp" }, { type: "null" }] }
+        findings:
+          type: array
+          items:
+            type: object
+            required: [check, subjectId, action, outcome]
+            properties:
+              check: { type: string, enum: [R1_ORPHAN_RESERVATION, R2_SESSION_WITHOUT_RESERVATION, R3_ORPHAN_CLAIM, R4_FEEDER_AUDIT, R5_STUCK_SESSION] }
+              subjectId: { type: string }
+              action: { type: string, description: "What was (or in dry-run would be) called, e.g. DELETE /reservations/{id}" }
+              outcome: { type: string, enum: [REPAIRED, WOULD_REPAIR, FAILED, ESCALATED] }
+    DlqTopic:
+      type: object
+      required: [topic, originalTopic, messageCount]
+      properties:
+        topic: { type: string }
+        originalTopic: { type: string }
+        messageCount: { type: integer, format: int64 }
+        oldestMessageAt: { oneOf: [{ $ref: "common.yaml#/components/schemas/Timestamp" }, { type: "null" }] }
+    ReplayRequest:
+      type: object
+      required: [partition, fromOffset, maxRecords]
+      properties:
+        partition: { type: integer, minimum: 0 }
+        fromOffset: { type: integer, format: int64, minimum: 0 }
+        maxRecords: { type: integer, minimum: 1, maximum: 1000 }
+    ReplayStatus:
+      type: object
+      required: [replayId, topic, status, requested, republished, skipped]
+      properties:
+        replayId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        topic: { type: string }
+        status: { type: string, enum: [RUNNING, COMPLETED, FAILED] }
+        requested: { type: integer }
+        republished: { type: integer }
+        skipped: { type: integer, description: Already replayed according to the replay ledger. }

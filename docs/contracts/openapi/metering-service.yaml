@@ -1,0 +1,82 @@
+openapi: 3.1.0
+info:
+  title: Metering Service API
+  version: 1.0.0
+  description: |
+    Read API over ingested meter data (owner Person 2). Direct port 8086.
+    Ingestion is NOT over REST: readings arrive on Kafka topic gridpulse.telemetry.raw.v1 (see event-catalog.md, meter.reading.recorded).
+servers: [{ url: http://localhost:8086, description: direct }, { url: http://localhost:8080, description: via gateway }]
+tags: [{ name: metering }]
+paths:
+  /api/v1/metering/readings:
+    get:
+      tags: [metering]
+      operationId: listReadings
+      summary: Query raw readings of a session (time-range, paged, oldest first)
+      parameters:
+        - { name: sessionId, in: query, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }
+        - { name: from, in: query, schema: { $ref: "common.yaml#/components/schemas/Timestamp" } }
+        - { name: to, in: query, schema: { $ref: "common.yaml#/components/schemas/Timestamp" } }
+        - { $ref: "common.yaml#/components/parameters/Page" }
+        - { $ref: "common.yaml#/components/parameters/Size" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReadingPage" } } } }
+        "400": { $ref: "common.yaml#/components/responses/BadRequest" }
+  /api/v1/metering/sessions/{sessionId}/summary:
+    parameters: [{ name: sessionId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [metering]
+      operationId: getSessionMeterSummary
+      summary: Delivered energy, latest SoC/power and ingestion health of a session
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionMeterSummary" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+  /api/v1/metering/feeders/{feederId}/load:
+    parameters: [{ name: feederId, in: path, required: true, schema: { $ref: "common.yaml#/components/schemas/Uuid" } }]
+    get:
+      tags: [metering]
+      operationId: getFeederMeasuredLoad
+      summary: Measured load on a feeder (sum of latest power of active sessions); compare with allocated power
+      description: Served from Redis (ephemeral, rebuildable from PostgreSQL). `stale=true` if the cache could not be refreshed within 30 s.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FeederLoad" } } } }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+components:
+  schemas:
+    Reading:
+      type: object
+      required: [sessionId, chargerId, seq, measuredAt, powerKw, cumulativeEnergyKwh, socPercent]
+      properties:
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        chargerId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        seq: { type: integer }
+        measuredAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        powerKw: { $ref: "common.yaml#/components/schemas/PowerKw" }
+        cumulativeEnergyKwh: { $ref: "common.yaml#/components/schemas/EnergyKwh" }
+        socPercent: { $ref: "common.yaml#/components/schemas/SocPercent" }
+    ReadingPage:
+      allOf: [{ $ref: "common.yaml#/components/schemas/PageMeta" }]
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Reading" } } }
+    SessionMeterSummary:
+      type: object
+      required: [sessionId, deliveredEnergyKwh, readingCount, lastSeq, gapCount]
+      properties:
+        sessionId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        deliveredEnergyKwh: { $ref: "common.yaml#/components/schemas/EnergyKwh" }
+        latestPowerKw: { $ref: "common.yaml#/components/schemas/PowerKw" }
+        latestSocPercent: { $ref: "common.yaml#/components/schemas/SocPercent" }
+        readingCount: { type: integer, format: int64 }
+        lastSeq: { type: integer }
+        gapCount: { type: integer, description: Detected missing sequence numbers (informational). }
+        lastMeasuredAt: { $ref: "common.yaml#/components/schemas/Timestamp" }
+    FeederLoad:
+      type: object
+      required: [feederId, measuredKw, activeSessions, asOf, stale]
+      properties:
+        feederId: { $ref: "common.yaml#/components/schemas/Uuid" }
+        measuredKw: { $ref: "common.yaml#/components/schemas/PowerKw" }
+        activeSessions: { type: integer }
+        asOf: { $ref: "common.yaml#/components/schemas/Timestamp" }
+        stale: { type: boolean }

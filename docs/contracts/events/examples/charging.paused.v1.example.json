@@ -1,0 +1,17 @@
+{
+  "eventId": "0000900e-0000-4000-8000-00000000900e",
+  "eventType": "charging.paused",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-13T09:00:00Z",
+  "producer": "Charging Session Service",
+  "aggregateType": "Session",
+  "aggregateId": "00003001-0000-4000-8000-000000003001",
+  "correlationId": "0000c001-0000-4000-8000-00000000c001",
+  "causationId": null,
+  "payload": {
+    "sessionId": "00003001-0000-4000-8000-000000003001",
+    "reason": "STATION_OFFLINE",
+    "pausedAt": "2026-11-13T09:20:00Z",
+    "reservationRetained": true
+  }
+}
