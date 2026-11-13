@@ -8,7 +8,7 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/incident_db}
+    url: ${DB_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/incident_db}
     username: ${DB_USER:gp_incident}
     password: ${GP_DB_PASSWORD:change-me-services}
     hikari:

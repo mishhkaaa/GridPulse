@@ -1,0 +1,73 @@
+{
+  "name": "p2-standalone-smoke",
+  "description": "Short end-to-end scenario for the standalone Person 2 environment (direct service URLs, Person 1 STUBS): 6 vehicles, 4 stations x 1 feeder, one station hardware outage that must open and resolve an incident. ~70 wall seconds at speed 60. Each session needs 1.2-3.6 kWh (600-1800 simulated seconds at the stub's 7.2 kW grant) so completions happen even with the outage.",
+  "seed": 20261113,
+  "speed": 60,
+  "durationSimSec": 4200,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "kafkaBootstrap": "localhost:9092",
+    "vehicleUrl": "http://localhost:8081",
+    "stationUrl": "http://localhost:8082",
+    "gridUrl": "http://localhost:8083",
+    "sessionUrl": "http://localhost:8085"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Smoke Feeder",
+        "capacityKw": 100
+      }
+    ],
+    "stationsPerFeeder": 4,
+    "chargersPerStation": 2,
+    "chargerMaxPowerKw": [
+      22,
+      11
+    ]
+  },
+  "fleet": {
+    "vehicles": 6,
+    "batteryCapacityKwh": {
+      "kind": "fixed",
+      "value": 60
+    },
+    "initialSocPercent": {
+      "kind": "uniform",
+      "min": 74,
+      "max": 78
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "fixed",
+      "value": 11
+    }
+  },
+  "arrivals": {
+    "profile": "constant",
+    "meanPerSimHour": 30,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3000,
+      "max": 3300
+    }
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 2
+  },
+  "faults": {
+    "stationOutage": [
+      {
+        "atSimSec": 1200,
+        "stationIndex": 0,
+        "durationSimSec": 900,
+        "mode": "stop-heartbeats"
+      }
+    ]
+  }
+}

@@ -69,3 +69,9 @@ desktop.ini
 
 # ---- Claude Code local state ----
 .claude/settings.local.json
+
+# ---- Local run state and generated test output (evidence summaries are copied to docs/progress/evidence/ on purpose)
+.run/
+simulator/runs/
+tests/integration/results/
+*.egg-info/

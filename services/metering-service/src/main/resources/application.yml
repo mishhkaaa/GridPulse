@@ -8,7 +8,7 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/metering_db}
+    url: ${DB_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/metering_db}
     username: ${DB_USER:gp_metering}
     password: ${GP_DB_PASSWORD:change-me-services}
     hikari:

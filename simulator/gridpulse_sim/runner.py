@@ -88,6 +88,7 @@ class Runner:
         self.feeder_nominal_kw: dict[int, float] = {}
         self.stations: dict[int, str] = {}
         self.charger_max_kw: dict[str, float] = {}
+        self.station_chargers: dict[int, list[str]] = {}
         self.vehicles: dict[int, dict] = {}
         self.sessions: dict[str, SimSession] = {}
         self.stations_down: set[int] = set()
@@ -141,6 +142,7 @@ class Runner:
         r = self.api.create_station(a.params["name"] + f" [{self.run_tag}]", self.feeders[a.params["feederIndex"]], a.params["chargers"])
         body = self._need(r, f"create station {a.entity}")
         self.stations[self._idx(a.entity)] = body["stationId"]
+        self.station_chargers[self._idx(a.entity)] = [c["chargerId"] for c in body.get("chargers", [])]
         for c in body.get("chargers", []):
             self.charger_max_kw[c["chargerId"]] = float(c["maxPowerKw"])
         self.counts["stationsRegistered"] += 1
@@ -334,4 +336,9 @@ class Runner:
         s = self.summary()
         if self.out_dir:
             (self.out_dir / "summary.json").write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
+            # Logical index -> real id, so tests and chaos tooling can address "station:0" of this run (e.g. the station a scenario takes down).
+            topo = {"runId": self.run_id, "runTag": self.run_tag, "feeders": {str(k): v for k, v in self.feeders.items()},
+                    "stations": {str(k): {"stationId": v, "chargerIds": self.station_chargers.get(k, [])} for k, v in self.stations.items()},
+                    "vehicles": {str(k): v["id"] for k, v in self.vehicles.items()}}
+            (self.out_dir / "topology.json").write_text(json.dumps(topo, indent=2) + "\n", encoding="utf-8")
         return s

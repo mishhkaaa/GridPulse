@@ -146,7 +146,7 @@ def build_plan(scn: dict[str, Any]) -> Plan:
         vi = free[int(pick * len(free)) % len(free)]
         busy_until[vi] = t + dwell + 30.0
         initial = min(max(1.0, initial), 90.0)
-        target = min(100.0, max(target, initial + 10.0))
+        target = min(100.0, max(target, initial + 2.0))  # keep target > initial (schema requires it); no artificial minimum charge
         ent = f"arrival:{k}"
         actions.append(Action(_r(t), "request_session", ent, {"vehicle": vi, "stationPreference": pref_station if pref_roll < 0.5 else None,
                                                               "initialSocPercent": _r(initial, 1), "targetSocPercent": _r(target, 1), "dwellSimSec": _r(dwell, 0)}))

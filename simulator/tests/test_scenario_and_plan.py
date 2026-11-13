@@ -108,7 +108,7 @@ def test_values_are_realistic_and_units_consistent(scn):
         assert a.params["priorityClass"] in {"STANDARD", "PRIORITY", "EMERGENCY"}
     for a in plan.of_kind("request_session"):
         assert 1 <= a.params["initialSocPercent"] <= 90
-        assert a.params["initialSocPercent"] + 10 <= a.params["targetSocPercent"] <= 100 or a.params["targetSocPercent"] == 100
+        assert a.params["initialSocPercent"] + 2 <= a.params["targetSocPercent"] <= 100 or a.params["targetSocPercent"] == 100
         assert a.params["dwellSimSec"] >= 60
     for a in plan.of_kind("create_station"):
         assert all(0 < c["maxPowerKw"] <= 350 for c in a.params["chargers"])
