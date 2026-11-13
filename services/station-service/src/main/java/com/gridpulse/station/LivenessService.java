@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
  *   <li>A station without an entry (new, service restarted onto empty Redis, Redis flushed) gets a fresh entry = a full grace window,
  *       so loss of Redis can never cause a false offline (fail-safe).</li>
  *   <li>If Redis is unreachable the detector skips the tick: detection is suspended, no state changes.</li>
+ *   <li><b>Startup grace:</b> for one heartbeat timeout after THIS process started nothing is declared offline. While the service itself was
+ *       down no heartbeat could be recorded, so every retained score is stale through no fault of the stations (found by the station-kill
+ *       chaos experiment: without this, a Station Service restart flapped most stations OFFLINE).</li>
  * </ul>
  */
 @Service
@@ -32,6 +35,7 @@ public class LivenessService {
     private final Counter heartbeats;
     private final Counter redisErrors;
     private final Counter timeouts;
+    private final long startedAtMs = System.currentTimeMillis();
 
     public LivenessService(StringRedisTemplate redis, StationService stations, StationProperties props, MeterRegistry registry) {
         this.redis = redis;
@@ -41,6 +45,8 @@ public class LivenessService {
         this.redisErrors = Counter.builder("gridpulse_redis_errors_total").tag("use", "heartbeats").register(registry);
         this.timeouts = Counter.builder("gridpulse_heartbeat_timeouts_total").register(registry);
     }
+
+    long startedAtMs() { return startedAtMs; }
 
     /** Records a heartbeat. Redis failure is swallowed (soft dependency): the caller still gets 204. */
     public boolean touch(UUID stationId) {
@@ -67,6 +73,9 @@ public class LivenessService {
 
     /** One detector pass at the given clock reading (epoch ms); package-visible for deterministic tests. */
     int detectOnce(long nowMs) {
+        if (nowMs - startedAtMs < props.heartbeatTimeoutSec() * 1000L) {
+            return 0; // startup grace: stations must get one full timeout to reach this (new) process with a heartbeat
+        }
         List<UUID> online = stations.onlineStationIds();
         for (UUID id : online) {
             redis.opsForZSet().addIfAbsent(KEY, id.toString(), nowMs); // unknown => start a grace window now

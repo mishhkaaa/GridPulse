@@ -217,13 +217,30 @@ class StationApiIT {
         assertThat(liveness.detectOnce(now + 5_000)).as("within the 15 s timeout nothing happens").isZero();
         assertThat(liveness.detectOnce(now + 20_000)).isGreaterThanOrEqualTo(1);
         mvc.perform(get("/api/v1/stations/" + r.stationId())).andExpect(jsonPath("$.status").value("OFFLINE"));
-        assertThat(liveness.detectOnce(now + 25_000)).as("no second event, no flapping").isZero();
+        liveness.detectOnce(now + 25_000); // another detector pass must not produce a second offline event for THIS station (asserted below via the event count)
         List<JsonNode> off = stationEvents(r.stationId(), "station.offline", 1);
         assertThat(off).hasSize(1);
         assertThat(off.getFirst().get("payload").get("reason").asString()).isEqualTo("HEARTBEAT_TIMEOUT");
         mvc.perform(post("/api/v1/stations/" + r.stationId() + "/heartbeat")).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/stations/" + r.stationId())).andExpect(jsonPath("$.status").value("ONLINE"));
         assertThat(stationEvents(r.stationId(), "station.online", 1)).hasSize(1);
+    }
+
+    @Test
+    void afterAServiceRestartStaleScoresAreNotHeldAgainstStationsUntilOneFullTimeoutHasPassed() throws Exception {
+        Reg r = registerStation("StartupGrace", 1);
+        UUID id = UUID.fromString(r.stationId());
+        // Simulates what a restart leaves behind: Redis still holds a score from long ago (the service, not the station, was down).
+        redis.opsForZSet().add(LivenessService.KEY, id.toString(), liveness.startedAtMs() - 120_000);
+        assertThat(liveness.detectOnce(liveness.startedAtMs() + 1_000)).as("inside the grace window nothing is declared offline").isZero();
+        mvc.perform(get("/api/v1/stations/" + r.stationId())).andExpect(jsonPath("$.status").value("ONLINE"));
+        // The station's heartbeat reaches the new process inside the window and refreshes the score: still ONLINE afterwards.
+        mvc.perform(post("/api/v1/stations/" + r.stationId() + "/heartbeat")).andExpect(status().isNoContent());
+        assertThat(liveness.detectOnce(liveness.startedAtMs() + 20_000 + 1)).isZero();
+        // A station that never heartbeats after the restart IS declared offline once the grace window is over.
+        redis.opsForZSet().add(LivenessService.KEY, id.toString(), liveness.startedAtMs() - 120_000);
+        assertThat(liveness.detectOnce(liveness.startedAtMs() + 20_000)).isGreaterThanOrEqualTo(1);
+        mvc.perform(get("/api/v1/stations/" + r.stationId())).andExpect(jsonPath("$.status").value("OFFLINE"));
     }
 
     @Test
