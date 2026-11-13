@@ -89,7 +89,7 @@ public class OutboxRelay {
                 } catch (Exception e) {
                     // Stop at the first failure so later rows of the same key are never published before this one.
                     failures.increment();
-                    log.warn("outbox publish failed for event {} ({}): {}", r.eventId(), r.type(), e.toString());
+                    log.warn("outbox publish failed for event {} ({}): {} <- root cause: {}", r.eventId(), r.type(), e.toString(), rootCause(e));
                     break;
                 }
                 jdbc.sql("UPDATE outbox_events SET published_at = :t WHERE id = :id")
@@ -100,6 +100,12 @@ public class OutboxRelay {
             return ok;
         });
         return n == null ? 0 : n;
+    }
+
+    private static String rootCause(Throwable e) {
+        Throwable t = e;
+        while (t.getCause() != null && t.getCause() != t) t = t.getCause();
+        return t.getClass().getName() + ": " + t.getMessage();
     }
 
     private ProducerRecord<String, String> record(Row r) {
