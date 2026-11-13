@@ -269,8 +269,9 @@ def s_station_kill(ctx: Ctx, d: float) -> None:
               f"{len(offline_seen)} of {len(topo['stations'])} stations flapped OFFLINE within {window} s after restart", stationsFlapped=len(offline_seen))
     snapshot(ctx, "after")
     claims_after = {c["sessionId"] for c in ctx.env.pages("station", "/api/v1/claims") if c["status"] in ("HELD", "CONFIRMED")}
-    live = {s["sessionId"] for s in ctx.sessions_of_run() if s["status"] in ("CHARGING", "PAUSED")}
-    ctx.check("claims survived the crash (durable in PostgreSQL)", (claims_before & live) <= claims_after, f"{len(claims_before & live)} live claims before, {len(claims_after)} active after")
+    ended = {s["sessionId"] for s in ctx.sessions_of_run() if s["status"] in C.TERMINAL}
+    lost = claims_before - claims_after - ended
+    ctx.check("claims survived the crash (durable in PostgreSQL): none vanished for a session that did not end", not lost, f"{len(claims_before)} active claims before the kill, {len(lost)} lost")
     summ = ctx.finish_traffic()
     ctx.add(C.claims_exclusive(ctx.env))
     ctx.check("sessions of the run all ended (COMPLETED/CANCELLED) - nothing stuck", all(s["status"] in C.TERMINAL for s in ctx.sessions_of_run()),

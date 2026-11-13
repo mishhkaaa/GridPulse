@@ -75,3 +75,5 @@ desktop.ini
 simulator/runs/
 tests/integration/results/
 *.egg-info/
+tests/chaos/results/
+tests/chaos/results/
