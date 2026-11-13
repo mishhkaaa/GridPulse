@@ -1,0 +1,76 @@
+{
+  "name": "sudden-arrival-spike",
+  "description": "3) 80 EVs arrive within two simulated minutes on top of the baseline.",
+  "seed": 42,
+  "speed": 60,
+  "durationSimSec": 7200,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "gatewayUrl": "http://localhost:8080",
+    "kafkaBootstrap": "localhost:9092"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Feeder North",
+        "capacityKw": 150
+      },
+      {
+        "name": "Feeder South",
+        "capacityKw": 100
+      }
+    ],
+    "stationsPerFeeder": 2,
+    "chargersPerStation": 4,
+    "chargerMaxPowerKw": [
+      22,
+      11,
+      11,
+      50
+    ]
+  },
+  "fleet": {
+    "vehicles": 120,
+    "batteryCapacityKwh": {
+      "kind": "normal",
+      "mean": 60,
+      "stddev": 15,
+      "min": 30,
+      "max": 100
+    },
+    "initialSocPercent": {
+      "kind": "uniform",
+      "min": 10,
+      "max": 60
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "uniform",
+      "min": 7,
+      "max": 50
+    }
+  },
+  "arrivals": {
+    "profile": "spike",
+    "meanPerSimHour": 10,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3600,
+      "max": 14400
+    },
+    "spike": {
+      "atSimSec": 1800,
+      "count": 80,
+      "withinSimSec": 120
+    }
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 5
+  },
+  "faults": {}
+}

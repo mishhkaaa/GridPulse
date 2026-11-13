@@ -1,0 +1,93 @@
+{
+  "name": "soak",
+  "description": "Experiment 4: two simulated days (a day lasts ~1 wall hour at speed 24) with two demand peaks per day and low-rate faults.",
+  "seed": 42,
+  "speed": 24,
+  "durationSimSec": 172800,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "gatewayUrl": "http://localhost:8080",
+    "kafkaBootstrap": "localhost:9092"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Feeder North",
+        "capacityKw": 150
+      },
+      {
+        "name": "Feeder South",
+        "capacityKw": 100
+      }
+    ],
+    "stationsPerFeeder": 2,
+    "chargersPerStation": 4,
+    "chargerMaxPowerKw": [
+      22,
+      11,
+      11,
+      50
+    ]
+  },
+  "fleet": {
+    "vehicles": 80,
+    "batteryCapacityKwh": {
+      "kind": "normal",
+      "mean": 60,
+      "stddev": 15,
+      "min": 30,
+      "max": 100
+    },
+    "initialSocPercent": {
+      "kind": "uniform",
+      "min": 10,
+      "max": 60
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "uniform",
+      "min": 7,
+      "max": 50
+    }
+  },
+  "arrivals": {
+    "profile": "peaks",
+    "meanPerSimHour": 10,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3600,
+      "max": 14400
+    },
+    "peaks": [
+      {
+        "centerHour": 8.0,
+        "widthHours": 2.0,
+        "multiplier": 3.0
+      },
+      {
+        "centerHour": 18.0,
+        "widthHours": 2.5,
+        "multiplier": 3.5
+      }
+    ]
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 5
+  },
+  "faults": {
+    "chargerDisconnectProbability": 0.02,
+    "stationOutage": [
+      {
+        "atSimSec": 50000,
+        "stationIndex": 2,
+        "durationSimSec": 900,
+        "mode": "stop-heartbeats"
+      }
+    ]
+  }
+}

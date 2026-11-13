@@ -1,0 +1,71 @@
+{
+  "name": "telemetry-burst",
+  "description": "7) High telemetry volume: 5 readings per interval per session at high speed.",
+  "seed": 42,
+  "speed": 600,
+  "durationSimSec": 36000,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "gatewayUrl": "http://localhost:8080",
+    "kafkaBootstrap": "localhost:9092"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Feeder North",
+        "capacityKw": 150
+      },
+      {
+        "name": "Feeder South",
+        "capacityKw": 100
+      }
+    ],
+    "stationsPerFeeder": 2,
+    "chargersPerStation": 4,
+    "chargerMaxPowerKw": [
+      22,
+      11,
+      11,
+      50
+    ]
+  },
+  "fleet": {
+    "vehicles": 600,
+    "batteryCapacityKwh": {
+      "kind": "normal",
+      "mean": 60,
+      "stddev": 15,
+      "min": 30,
+      "max": 100
+    },
+    "initialSocPercent": {
+      "kind": "uniform",
+      "min": 10,
+      "max": 60
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "uniform",
+      "min": 7,
+      "max": 50
+    }
+  },
+  "arrivals": {
+    "profile": "constant",
+    "meanPerSimHour": 120,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3600,
+      "max": 14400
+    }
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 10,
+    "loadMultiplier": 5,
+    "heartbeatIntervalWallSec": 5
+  },
+  "faults": {}
+}

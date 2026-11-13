@@ -1,0 +1,83 @@
+{
+  "name": "morning-evening-peaks",
+  "description": "2) Morning (08:00) and evening (18:00) demand peaks over a 16-hour simulated day.",
+  "seed": 42,
+  "speed": 60,
+  "durationSimSec": 57600,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "gatewayUrl": "http://localhost:8080",
+    "kafkaBootstrap": "localhost:9092"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Feeder North",
+        "capacityKw": 150
+      },
+      {
+        "name": "Feeder South",
+        "capacityKw": 100
+      }
+    ],
+    "stationsPerFeeder": 2,
+    "chargersPerStation": 4,
+    "chargerMaxPowerKw": [
+      22,
+      11,
+      11,
+      50
+    ]
+  },
+  "fleet": {
+    "vehicles": 120,
+    "batteryCapacityKwh": {
+      "kind": "normal",
+      "mean": 60,
+      "stddev": 15,
+      "min": 30,
+      "max": 100
+    },
+    "initialSocPercent": {
+      "kind": "uniform",
+      "min": 10,
+      "max": 60
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "uniform",
+      "min": 7,
+      "max": 50
+    }
+  },
+  "arrivals": {
+    "profile": "peaks",
+    "meanPerSimHour": 8,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3600,
+      "max": 14400
+    },
+    "peaks": [
+      {
+        "centerHour": 8.0,
+        "widthHours": 2.0,
+        "multiplier": 5.0
+      },
+      {
+        "centerHour": 18.0,
+        "widthHours": 2.5,
+        "multiplier": 6.0
+      }
+    ]
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 5
+  },
+  "faults": {}
+}
