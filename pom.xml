@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aggregator ONLY (build convenience: `mvn -pl services/vehicle-service -am verify`).
+     It is not a parent: every module declares spring-boot-starter-parent itself and stays independently buildable
+     once libs are installed (ADR-0001, ADR-0012). Person 1 appends their modules below. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.gridpulse</groupId>
+  <artifactId>gridpulse-aggregator</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>GridPulse aggregator</name>
+
+  <modules>
+    <module>libs/gridpulse-test-support</module>
+    <module>libs/gridpulse-platform</module>
+    <module>services/vehicle-service</module>
+    <module>services/station-service</module>
+    <module>services/metering-service</module>
+    <module>services/incident-recovery-service</module>
+  </modules>
+</project>

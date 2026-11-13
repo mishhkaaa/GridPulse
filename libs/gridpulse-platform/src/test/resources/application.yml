@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: platform-test
+  kafka:
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+  flyway:
+    enabled: true
+gridpulse:
+  outbox:
+    poll-ms: 100
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
