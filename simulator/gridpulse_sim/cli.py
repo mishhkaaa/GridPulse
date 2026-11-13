@@ -66,6 +66,13 @@ def _cmd_run(args) -> int:
     producer = TelemetryProducer(args.kafka or scn.get("targets", {}).get("kafkaBootstrap", "localhost:9092"))
     runner = Runner(scn, plan, api, producer, SimClock(scn["speed"]), out)
     print(f"run {runner.run_id}: {scn['name']} seed={scn['seed']} speed={scn['speed']} planSha256={plan.sha256[:16]} -> {out}")
+    if args.metrics_port:
+        from .metrics import serve
+        try:
+            serve(runner, args.metrics_port)
+            print(f"simulator metrics on http://localhost:{args.metrics_port}/metrics")
+        except OSError as e:
+            print(f"metrics endpoint disabled (port {args.metrics_port} busy: {e})", file=sys.stderr)
     try:
         summary = runner.run(drain_wall_sec=args.drain_sec)
     except SetupError as e:
@@ -129,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--speed", type=float)
     r.add_argument("--kafka")
     r.add_argument("--drain-sec", type=float, default=30.0)
+    r.add_argument("--metrics-port", type=int, default=0, help="expose Prometheus metrics of the run on this port (e.g. 9108); 0 = off")
     r.set_defaults(fn=_cmd_run)
     ld = sub.add_parser("load", help="HIGH-LOAD mode: event/request traffic at a target rate (not a domain simulation)")
     ld.add_argument("mode", choices=["telemetry", "requests"])

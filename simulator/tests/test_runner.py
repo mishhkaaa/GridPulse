@@ -254,3 +254,17 @@ def test_summary_validates_against_the_run_summary_schema_and_records_the_plan_h
     assert not list(Draft202012Validator(schema).iter_errors(s))
     assert s["actionPlanSha256"] == runner.plan.sha256 and s["counts"]["telemetryReadingsSent"] == 1
     assert json.loads((runner.out_dir / "summary.json").read_text())["runId"] == runner.run_id
+
+
+def test_prometheus_exposition_reflects_live_counters(rig):
+    from gridpulse_sim.metrics import render
+    runner, api, prod, _ = rig()
+    start_charging(runner, api)
+    runner.telemetry_tick()
+    api.metrics.record(200, 5.0)
+    api.metrics.record(503, 9.0)
+    text = render(runner)
+    assert 'gridpulse_sim_http_requests_total{status="200"} 1' in text
+    assert "gridpulse_sim_http_errors_total 1" in text
+    assert "gridpulse_sim_telemetry_readings_total 1" in text and "gridpulse_sim_sessions_requested_total 1" in text
+    assert "gridpulse_sim_active_sessions 1" in text
