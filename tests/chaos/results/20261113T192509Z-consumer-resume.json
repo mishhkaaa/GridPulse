@@ -1,0 +1,43 @@
+{
+  "scenario": "consumer-resume",
+  "startedAt": "2026-11-13T19:25:09.200Z",
+  "finishedAt": "2026-11-13T19:26:04.559Z",
+  "faultDurationSec": 0,
+  "environment": "isolated local stack: Person 2 services + Person 1 STUBS",
+  "passed": 3,
+  "timeline": {
+    "start": "2026-11-13T19:25:09.200Z",
+    "consumer_crashed": "2026-11-13T19:25:12.790Z",
+    "end": "2026-11-13T19:26:04.559Z"
+  },
+  "metrics": {},
+  "notes": [],
+  "error": null,
+  "failed": 0,
+  "pending": 0,
+  "checks": [
+    {
+      "name": "restarted consumer finished the stream: every message was processed at least once (no loss)",
+      "status": "PASS",
+      "detail": "3000/3000 distinct, 1324 seen before the crash",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "re-delivery after the crash is bounded by the commit interval (at-least-once, not unbounded replay)",
+      "status": "PASS",
+      "detail": "24 duplicates (limit 350)",
+      "verified_against": "kafka",
+      "extra": {
+        "duplicates": 24
+      }
+    },
+    {
+      "name": "per-partition order preserved on first delivery",
+      "status": "PASS",
+      "detail": "",
+      "verified_against": "kafka",
+      "extra": {}
+    }
+  ]
+}

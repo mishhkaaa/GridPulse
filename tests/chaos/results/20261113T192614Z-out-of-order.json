@@ -1,0 +1,48 @@
+{
+  "scenario": "out-of-order",
+  "startedAt": "2026-11-13T19:26:14.258Z",
+  "finishedAt": "2026-11-13T19:26:26.206Z",
+  "faultDurationSec": 0,
+  "environment": "isolated local stack: Person 2 services + Person 1 STUBS",
+  "passed": 4,
+  "timeline": {
+    "start": "2026-11-13T19:26:14.258Z",
+    "shuffled_readings_sent": "2026-11-13T19:26:16.369Z",
+    "end": "2026-11-13T19:26:26.206Z"
+  },
+  "metrics": {},
+  "notes": [],
+  "error": null,
+  "failed": 0,
+  "pending": 0,
+  "checks": [
+    {
+      "name": "all 120 shuffled readings stored",
+      "status": "PASS",
+      "detail": "{'sessionId': '98b64132-2dec-4d15-84e5-904d1944f5b9', 'deliveredEnergyKwh': 6.0, 'latestPowerKw': 7.0, 'latestSocPercent': 32.0, 'readingCount': 120, 'lastSeq': 120, 'gapCount': 0, 'lastMeasuredAt': '2026-11-13T19:28:14Z'}",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "latest values follow the highest seq, not arrival order",
+      "status": "PASS",
+      "detail": "{'sessionId': '98b64132-2dec-4d15-84e5-904d1944f5b9', 'deliveredEnergyKwh': 6.0, 'latestPowerKw': 7.0, 'latestSocPercent': 32.0, 'readingCount': 120, 'lastSeq': 120, 'gapCount': 0, 'lastMeasuredAt': '2026-11-13T19:28:14Z'}",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "meter readings of 98b64132: (sessionId, seq) unique, energy cumulative and non-decreasing",
+      "status": "PASS",
+      "detail": "120 readings, 0 duplicate seq",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "a stale (older) station.offline delivered after a newer station.online does not open an incident",
+      "status": "PASS",
+      "detail": "0 incident(s)",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}

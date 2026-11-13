@@ -1,0 +1,64 @@
+{
+  "name": "p2-chaos-traffic",
+  "description": "Steady charging traffic for tests/chaos (direct service URLs, Person 1 STUBS): 10 vehicles, 4 stations, no scheduled faults - the chaos tooling injects them. ~120 wall seconds at speed 30.",
+  "seed": 20261113,
+  "speed": 30,
+  "durationSimSec": 3600,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "kafkaBootstrap": "localhost:9092",
+    "vehicleUrl": "http://localhost:8081",
+    "stationUrl": "http://localhost:8082",
+    "gridUrl": "http://localhost:8083",
+    "sessionUrl": "http://localhost:8085"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Smoke Feeder",
+        "capacityKw": 100
+      }
+    ],
+    "stationsPerFeeder": 4,
+    "chargersPerStation": 2,
+    "chargerMaxPowerKw": [
+      22,
+      11
+    ]
+  },
+  "fleet": {
+    "vehicles": 10,
+    "batteryCapacityKwh": {
+      "kind": "fixed",
+      "value": 60
+    },
+    "initialSocPercent": {
+      "kind": "uniform",
+      "min": 74,
+      "max": 78
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "fixed",
+      "value": 11
+    }
+  },
+  "arrivals": {
+    "profile": "constant",
+    "meanPerSimHour": 60,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 2400,
+      "max": 3000
+    }
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 2
+  },
+  "faults": {}
+}

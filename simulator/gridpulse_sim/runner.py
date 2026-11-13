@@ -298,6 +298,7 @@ class Runner:
     def run(self, drain_wall_sec: float = 30.0) -> dict:
         self.wall_started = datetime.now(timezone.utc)
         self.setup()
+        self.write_topology()
         self.clock.restart()
         tick_wall = max(0.02, self.clock.wall_seconds(self.reading_interval) / max(1, 1))
         for fn, iv in ((self.heartbeat_tick, self.heartbeat_interval), (lambda: self.poll_tick(), 1.0), (self.telemetry_tick, tick_wall)):
@@ -336,9 +337,15 @@ class Runner:
         s = self.summary()
         if self.out_dir:
             (self.out_dir / "summary.json").write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
-            # Logical index -> real id, so tests and chaos tooling can address "station:0" of this run (e.g. the station a scenario takes down).
-            topo = {"runId": self.run_id, "runTag": self.run_tag, "feeders": {str(k): v for k, v in self.feeders.items()},
-                    "stations": {str(k): {"stationId": v, "chargerIds": self.station_chargers.get(k, [])} for k, v in self.stations.items()},
-                    "vehicles": {str(k): v["id"] for k, v in self.vehicles.items()}}
-            (self.out_dir / "topology.json").write_text(json.dumps(topo, indent=2) + "\n", encoding="utf-8")
+            self.write_topology()
         return s
+
+    def write_topology(self) -> None:
+        """Logical index -> real id, so tests and chaos tooling can address "station:0" of this run (e.g. the station a scenario takes down).
+        Written right after setup (while the run is in progress) and again at the end."""
+        if not self.out_dir:
+            return
+        topo = {"runId": self.run_id, "runTag": self.run_tag, "feeders": {str(k): v for k, v in self.feeders.items()},
+                "stations": {str(k): {"stationId": v, "chargerIds": self.station_chargers.get(k, [])} for k, v in self.stations.items()},
+                "vehicles": {str(k): v["id"] for k, v in self.vehicles.items()}}
+        (self.out_dir / "topology.json").write_text(json.dumps(topo, indent=2) + "\n", encoding="utf-8")
