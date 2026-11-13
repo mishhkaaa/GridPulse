@@ -20,6 +20,8 @@ fi
 SERVICES=(vehicle-service:8081 station-service:8082 metering-service:8086 incident-recovery-service:8087)
 mkdir -p .run/logs .run/pids
 if [ "$BUILD" = 1 ] || ! ls services/vehicle-service/target/*.jar >/dev/null 2>&1; then
+  # Windows keeps a jar locked while a service runs from it, so a rebuild must stop our processes first.
+  bash scripts/p2-down.sh >/dev/null 2>&1 || true
   echo "building..."; ./mvnw -q -B -DskipTests -pl libs/gridpulse-test-support,libs/gridpulse-platform,services/vehicle-service,services/station-service,services/metering-service,services/incident-recovery-service install
 fi
 

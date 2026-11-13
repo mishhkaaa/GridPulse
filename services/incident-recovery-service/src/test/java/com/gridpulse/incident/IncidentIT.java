@@ -159,6 +159,28 @@ class IncidentIT {
     }
 
     @Test
+    void staleReplayedEventsNeverReopenOrRewriteNewerState() throws Exception {
+        String station = UUID.randomUUID().toString();
+        String t = java.time.Instant.now().toString();
+        var recent = java.time.Instant.now();
+        // newest fact first: the station is ONLINE at T+10 s (nothing to resolve yet)
+        send(STATION_T, station, EventFixtures.example("station.online", "stationId", "stationId", station).put("occurredAt", recent.plusSeconds(10).toString()));
+        // an OLD outage event (T) is replayed afterwards, e.g. from a DLQ or after an offset reset: it must not open an incident
+        send(STATION_T, station, EventFixtures.example("station.offline", "stationId", "stationId", station).put("occurredAt", recent.toString()));
+        Thread.sleep(3000);
+        assertThat(incident("STATION_OUTAGE", station)).as("stale offline ignored").isNull();
+        // a genuinely newer outage (T+20 s) is applied
+        send(STATION_T, station, EventFixtures.example("station.offline", "stationId", "stationId", station).put("occurredAt", recent.plusSeconds(20).toString()));
+        awaitIncident("STATION_OUTAGE", station, "OPEN");
+        // and an old 'online' replayed later must not resolve it
+        send(STATION_T, station, EventFixtures.example("station.online", "stationId", "stationId", station).put("occurredAt", recent.plusSeconds(15).toString()));
+        Thread.sleep(3000);
+        assertThat(incident("STATION_OUTAGE", station).get("status").asString()).isEqualTo("OPEN");
+        String prom = mvc.perform(get("/actuator/prometheus")).andReturn().getResponse().getContentAsString();
+        assertThat(prom).contains("gridpulse_events_ignored_total{reason=\"stale\"");
+    }
+
+    @Test
     void resolvingAnUnknownOrAlreadyResolvedIncidentIsHarmless() {
         String station = UUID.randomUUID().toString();
         send(STATION_T, station, EventFixtures.example("station.online", "stationId", "stationId", station)); // online without prior outage

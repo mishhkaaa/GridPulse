@@ -58,6 +58,11 @@ public class IncidentService {
     /** Executes the rule actions for one event. Runs inside the EventProcessor transaction (dedupe + effects atomic). */
     @Transactional
     public void apply(EventEnvelope cause) {
+        if (isStale(cause)) {
+            registry.counter("gridpulse_events_ignored_total", "reason", "stale").increment();
+            log.info("ignoring stale {} (occurredAt {} is older than the newest applied event for the same subject)", cause.eventType(), cause.occurredAt());
+            return;
+        }
         for (Action a : IncidentRules.forEvent(cause)) {
             switch (a.kind()) {
                 case OPEN -> open(a.type(), a.subjectType(), a.subjectId(), a.severity(), a.summary(), a.number() == null ? "{}" : "{\"previousCapacityKw\":" + a.number() + "}", cause.eventId());
@@ -81,6 +86,25 @@ public class IncidentService {
                 }
             }
         }
+    }
+
+    /**
+     * Event-time ordering guard for station/charger state events (see V2__subject_state.sql). True if a NEWER event for the same subject was
+     * already applied. Equal timestamps are applied (idempotent redelivery is handled separately by processed_events).
+     */
+    boolean isStale(EventEnvelope e) {
+        String key = switch (e.eventType()) {
+            case "station.offline", "station.online" -> "STATION:" + e.payload().path("stationId").asString();
+            case "charger.faulted", "charger.recovered" -> "CHARGER:" + e.payload().path("chargerId").asString();
+            default -> null;
+        };
+        if (key == null) return false;
+        boolean applied = jdbc.sql("""
+                INSERT INTO subject_state(subject_key, last_event_at) VALUES (:k, :t)
+                ON CONFLICT (subject_key) DO UPDATE SET last_event_at = EXCLUDED.last_event_at WHERE subject_state.last_event_at <= EXCLUDED.last_event_at
+                RETURNING 1
+                """).param("k", key).param("t", Timestamp.from(e.occurredAt())).query(Integer.class).optional().isPresent();
+        return !applied;
     }
 
     // ------------------------------------------------------------------ transitions
