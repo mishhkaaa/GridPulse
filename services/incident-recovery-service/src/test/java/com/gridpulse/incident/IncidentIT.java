@@ -181,6 +181,20 @@ class IncidentIT {
     }
 
     @Test
+    void recoveryTimeIsMeasuredFromEventTimeNotFromWhenTheServiceHappenedToProcessTheEvents() {
+        // Simulates a restart that replays retained events long after the outage: the measured recovery time must be the real one (60 s).
+        String station = UUID.randomUUID().toString();
+        var t0 = java.time.Instant.now().minusSeconds(300);
+        send(STATION_T, station, EventFixtures.example("station.offline", "stationId", "stationId", station).put("occurredAt", t0.toString()));
+        send(STATION_T, station, EventFixtures.example("station.online", "stationId", "stationId", station).put("occurredAt", t0.plusSeconds(60).toString()));
+        awaitIncident("STATION_OUTAGE", station, "RESOLVED");
+        JsonNode i = incident("STATION_OUTAGE", station);
+        assertThat(i.get("ttr").asDouble()).isBetween(59.0, 61.0);
+        var opened = jdbc.sql("SELECT opened_at FROM incidents WHERE subject_id = :s").param("s", station).query(java.sql.Timestamp.class).single().toInstant();
+        assertThat(opened).isBetween(t0.minusSeconds(1), t0.plusSeconds(1));
+    }
+
+    @Test
     void resolvingAnUnknownOrAlreadyResolvedIncidentIsHarmless() {
         String station = UUID.randomUUID().toString();
         send(STATION_T, station, EventFixtures.example("station.online", "stationId", "stationId", station)); // online without prior outage

@@ -65,10 +65,10 @@ public class IncidentService {
         }
         for (Action a : IncidentRules.forEvent(cause)) {
             switch (a.kind()) {
-                case OPEN -> open(a.type(), a.subjectType(), a.subjectId(), a.severity(), a.summary(), a.number() == null ? "{}" : "{\"previousCapacityKw\":" + a.number() + "}", cause.eventId());
-                case RESOLVE -> resolve(a.type(), a.subjectId(), a.resolution(), cause.eventId());
+                case OPEN -> open(a.type(), a.subjectType(), a.subjectId(), a.severity(), a.summary(), a.number() == null ? "{}" : "{\"previousCapacityKw\":" + a.number() + "}", cause.eventId(), cause.occurredAt());
+                case RESOLVE -> resolve(a.type(), a.subjectId(), a.resolution(), cause.eventId(), cause.occurredAt());
                 case MITIGATE -> mitigate(a.type(), a.subjectId(), a.summary());
-                case RESOLVE_IF_CAPACITY_RESTORED -> resolveIfCapacityRestored(a.subjectId(), a.number(), cause.eventId());
+                case RESOLVE_IF_CAPACITY_RESTORED -> resolveIfCapacityRestored(a.subjectId(), a.number(), cause.eventId(), cause.occurredAt());
                 case LIVENESS_START -> jdbc.sql("""
                         INSERT INTO session_liveness(session_id, charger_id, monitored, last_progress_at, updated_at)
                         VALUES (:s, :c, true, now(), now())
@@ -81,7 +81,7 @@ public class IncidentService {
                     int n = jdbc.sql("UPDATE session_liveness SET last_progress_at = now(), updated_at = now() WHERE session_id = :s").param("s", UUID.fromString(a.subjectId())).update();
                     if (n > 0 && a.text() != null) {
                         // The device is talking again: the per-charger silence incident is over.
-                        resolve(IncidentType.TELEMETRY_SILENT, a.text(), Resolution.AUTO_RECOVERED, cause.eventId());
+                        resolve(IncidentType.TELEMETRY_SILENT, a.text(), Resolution.AUTO_RECOVERED, cause.eventId(), cause.occurredAt());
                     }
                 }
             }
@@ -112,8 +112,17 @@ public class IncidentService {
     /** Opens an incident unless an unresolved one exists for (type, subject). Returns the id of the new incident, empty if it was a duplicate. */
     @Transactional
     public Optional<UUID> open(IncidentType type, SubjectType subjectType, String subjectId, Severity severity, String summary, String contextJson, UUID causationId) {
+        return open(type, subjectType, subjectId, severity, summary, contextJson, causationId, now());
+    }
+
+    /**
+     * @param at when the incident BEGAN (the triggering event's occurredAt). After a service restart that replays retained events this is
+     *           what keeps openedAt and the measured recovery time truthful instead of reflecting the replay moment.
+     */
+    @Transactional
+    public Optional<UUID> open(IncidentType type, SubjectType subjectType, String subjectId, Severity severity, String summary, String contextJson, UUID causationId, Instant at) {
         UUID id = UUID.randomUUID();
-        Instant now = now();
+        Instant now = at.truncatedTo(ChronoUnit.MILLIS);
         Optional<UUID> created = jdbc.sql("""
                 INSERT INTO incidents(incident_id, type, severity, status, subject_type, subject_id, summary, context, opened_at)
                 VALUES (:id, :type, :sev, 'OPEN', :st, :sid, :summary, CAST(:ctx AS jsonb), :now)
@@ -143,9 +152,14 @@ public class IncidentService {
     /** Resolves the unresolved incident of (type, subject), if any. Idempotent: resolving twice is a no-op. */
     @Transactional
     public Optional<UUID> resolve(IncidentType type, String subjectId, Resolution resolution, UUID causationId) {
+        return resolve(type, subjectId, resolution, causationId, now());
+    }
+
+    @Transactional
+    public Optional<UUID> resolve(IncidentType type, String subjectId, Resolution resolution, UUID causationId, Instant at) {
         Optional<UUID> id = jdbc.sql("SELECT incident_id FROM incidents WHERE type = :t AND subject_id = :s AND status <> 'RESOLVED' FOR UPDATE")
                 .param("t", type.name()).param("s", subjectId).query(UUID.class).optional();
-        id.ifPresent(i -> finish(i, resolution, causationId));
+        id.ifPresent(i -> finish(i, resolution, causationId, at));
         return id;
     }
 
@@ -153,15 +167,15 @@ public class IncidentService {
     public Incident resolveById(UUID id, Resolution resolution) {
         var status = jdbc.sql("SELECT status FROM incidents WHERE incident_id = :i FOR UPDATE").param("i", id).query(String.class).optional()
                 .orElseThrow(() -> ApiException.notFound("incident", id));
-        if (!"RESOLVED".equals(status)) finish(id, resolution, null);
+        if (!"RESOLVED".equals(status)) finish(id, resolution, null, now());
         return get(id);
     }
 
-    private void finish(UUID id, Resolution resolution, UUID causationId) {
-        Instant now = now();
+    private void finish(UUID id, Resolution resolution, UUID causationId, Instant at) {
+        Instant now = at.truncatedTo(ChronoUnit.MILLIS);
         var row = jdbc.sql("""
                 UPDATE incidents SET status = 'RESOLVED', resolved_at = :now, resolution = :r, version = version + 1,
-                       time_to_recover_sec = round(EXTRACT(EPOCH FROM (:now - opened_at))::numeric, 3)
+                       time_to_recover_sec = GREATEST(0, round(EXTRACT(EPOCH FROM (:now - opened_at))::numeric, 3))
                 WHERE incident_id = :id AND status <> 'RESOLVED'
                 RETURNING type, subject_type, subject_id, status, time_to_recover_sec
                 """).param("now", Timestamp.from(now)).param("r", resolution.name()).param("id", id)
@@ -177,11 +191,11 @@ public class IncidentService {
     }
 
     @Transactional
-    public void resolveIfCapacityRestored(String feederId, double newCapacityKw, UUID causationId) {
+    public void resolveIfCapacityRestored(String feederId, double newCapacityKw, UUID causationId, Instant at) {
         var open = jdbc.sql("SELECT incident_id, (context->>'previousCapacityKw')::numeric AS prev FROM incidents WHERE type = 'CAPACITY_REDUCTION' AND subject_id = :s AND status <> 'RESOLVED' FOR UPDATE")
                 .param("s", feederId).query((rs, i) -> new Object[]{rs.getObject("incident_id", UUID.class), rs.getBigDecimal("prev")}).optional();
         if (open.isPresent() && (open.get()[1] == null || newCapacityKw >= ((BigDecimal) open.get()[1]).doubleValue())) {
-            finish((UUID) open.get()[0], Resolution.AUTO_RECOVERED, causationId);
+            finish((UUID) open.get()[0], Resolution.AUTO_RECOVERED, causationId, at);
         }
     }
 
