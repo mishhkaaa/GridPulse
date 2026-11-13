@@ -148,7 +148,8 @@ components:
       properties:
         topic: { type: string }
         originalTopic: { type: string }
-        messageCount: { type: integer, format: int64 }
+        messageCount: { type: integer, format: int64, description: Records currently retained on the DLQ topic. }
+        unreplayed: { type: integer, format: int64, description: Retained records not yet re-published by a replay (additive field, contract 1.0.0 compatible). CONSUMER_DLQ incident stays open while > 0. }
         oldestMessageAt: { oneOf: [{ $ref: "common.yaml#/components/schemas/Timestamp" }, { type: "null" }] }
     ReplayRequest:
       type: object

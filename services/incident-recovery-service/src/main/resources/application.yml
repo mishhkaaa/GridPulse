@@ -1,0 +1,107 @@
+server:
+  port: 8087
+  shutdown: graceful
+
+spring:
+  application:
+    name: incident-recovery-service
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/incident_db}
+    username: ${DB_USER:gp_incident}
+    password: ${GP_DB_PASSWORD:change-me-services}
+    hikari:
+      connection-timeout: 1000
+      maximum-pool-size: 10
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        request.timeout.ms: 15000
+        delivery.timeout.ms: 60000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 100
+    listener:
+      ack-mode: record
+      observation-enabled: true
+  task:
+    scheduling:
+      pool:
+        size: 4
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+    tags:
+      service: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+
+gridpulse:
+  incident:
+    telemetry-silent-after-sec: ${TELEMETRY_SILENT_AFTER_SEC:30}
+    telemetry-cooldown-sec: ${TELEMETRY_COOLDOWN_SEC:30}
+    systemic-silence-ratio: 0.8
+    systemic-silence-min-sessions: 3
+    escalation-after-sec: ${ESCALATION_AFTER_SEC:300}
+    detector-interval-ms: 5000
+    dlq-monitor-interval-ms: 10000
+    reconciliation:
+      enabled: ${RECONCILIATION_ENABLED:true}
+      interval-ms: ${RECONCILIATION_INTERVAL_MS:60000}
+      initial-delay-ms: 30000
+      max-items-per-check: 2000
+      stuck-reserved-after-sec: 120
+    targets:
+      grid-url: ${GRID_URL:http://localhost:8083}
+      session-url: ${SESSION_URL:http://localhost:8085}
+      station-url: ${STATION_URL:http://localhost:8082}
+      connect-timeout-ms: 300
+      read-timeout-ms: 2000
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-},%X{correlationId:-}]"
+
+---
+spring:
+  config:
+    activate:
+      on-profile: json
+logging:
+  structured:
+    format:
+      console: ecs
