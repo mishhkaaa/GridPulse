@@ -1,12 +1,3 @@
-# Grafana dashboards (JSON, provisioned from this folder)
+﻿# Grafana dashboards
 
-No dashboards exist yet - they are built against real metrics, never mocked. Planned set, owners and metric names are in
-[docs/architecture/07-observability.md](../../../../docs/architecture/07-observability.md). Export a dashboard from Grafana
-(Share -> Export -> "Export for sharing externally") and commit the JSON here, one file per dashboard:
-
-| File | Owner | Task |
-|---|---|---|
-| `gp-platform-health.json` | Person 1 | SH-06 |
-| `gp-allocation-grid.json` | Person 1 | P1-15 |
-| `gp-kafka-events.json` | Person 2 | P2-14 |
-| `gp-resilience-chaos.json` | Person 2 | P2-18 |
+The Person 2 dashboards `gp-kafka-events.json` and `gp-resilience-chaos.json` are provisioned from this folder using the `prometheus` datasource UID. They cover outbox, event processing, telemetry, stations, incidents, reconciliation and simulator metrics. Consumer lag and ignored-event panels show data only if those series are exposed; their availability is not yet verified. The simulator endpoint is available only during a run started with `--metrics-port 9108`. A missing series is not evidence of zero. Person 1 owns the platform and allocation/grid dashboards. See [observability architecture](../../../../docs/architecture/07-observability.md).
