@@ -1,5 +1,9 @@
 # Project Status
 
+## 2026-11-14 update
+
+The initialization snapshot below is historical. Person 2's four services, messaging, simulator and local recovery tooling now exist and run against Person 1 stubs. See [Person 2 status](person2-status.md) for commands and results. Real Person 1 service integration, gateway and enabled Eureka are not verified. Local chaos experiments have run, but no load or soak performance claims are available. The shared CI additions are drafted locally and have not run on GitHub.
+
 _Last updated: 2026-11-13 by the initialization session (Claude Code on behalf of Person 2). Update this file at every integration checkpoint and after any meaningful change._
 
 ## Phase

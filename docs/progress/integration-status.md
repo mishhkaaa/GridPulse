@@ -1,5 +1,9 @@
 # Integration Status
 
+## 2026-11-14 Person 2 update
+
+The initial matrix below predates the implementation. Vehicle, Station, Metering and Incident build and have standalone tests; the simulator and stub-backed local flow exercise their APIs and event contracts. See [Person 2 status](person2-status.md) for exact evidence and current failures. Person 1's real Grid, Allocation and Session services, Eureka registration and gateway integration remain **PENDING**; stub-backed checks do not verify them. The historical telemetry-silence state and final integration checks remain open.
+
 Maintained by both developers (upkeep: Person 1). Updated at every checkpoint and every contract PR.
 
 ## Contract versions

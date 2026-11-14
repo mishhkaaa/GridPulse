@@ -31,7 +31,7 @@ Independent: write volume orders of magnitude above the rest; different scaling 
 | `meter.progress.updated` | `meter.reading.recorded` (`gridpulse.telemetry.raw.v1`); `charging.started|paused|resumed|completed|failed|cancelled` |
 
 ## 8. Behaviour details
-- **Idempotency & gaps:** `INSERT ... ON CONFLICT DO NOTHING`; duplicate counter; `seq` jump => `gap_count++` (not repaired). Out-of-order within a partition for a session is impossible by key; across a rebalance, late duplicates are harmless.
+- **Idempotency & gaps:** `INSERT ... ON CONFLICT DO NOTHING` uses `(session_id, seq, measured_at)` because the table is range-partitioned; retransmissions must retain their original measurement timestamp. Partitions are created on demand, with no default partition. Cumulative session energy uses `MAX`, never a sum of readings. Invalid readings are individually dead-lettered; valid batches retry with capped backoff. Latest state follows sequence rather than arrival order.
 - **Unknown session context** (reading arrives before `charging.started` consumed): accept and store the reading, park the progress emission until context exists (cross-topic ordering is not guaranteed).
 - **Readings after terminal state:** stored (late data), flagged, no progress events.
 - **Progress rate limit:** at most one `meter.progress.updated` per session per `metering.progress.min-interval-sec` (default 2 s wall) plus always on the first reading and on SoC >= target - keeps downstream volume independent of telemetry volume.

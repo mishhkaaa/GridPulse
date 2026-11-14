@@ -41,7 +41,7 @@ PostgreSQL, Redis (soft), Kafka. No outbound REST.
 | Two claims race for a charger | partial unique index: one wins, other gets 409 `CHARGER_UNAVAILABLE` |
 | Claim HELD never confirmed | expiry job releases after TTL (60 s) |
 | Duplicate `charging.completed` | release idempotent |
-| Service crash | state in PG; heartbeats resume; startup grace |
+| Service crash | state in PG; detector waits one full heartbeat timeout after process startup before evaluating stale scores, allowing heartbeats to resume ([ADR-0017](../decisions/0017-event-time-and-startup-grace.md)) |
 | `station.offline` while claims exist | claims stay (sessions pause, reservation retained); released only by terminal events/abort |
 
 ## 10. Idempotency / Security

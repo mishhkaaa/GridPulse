@@ -38,6 +38,8 @@ Independent so it keeps working while others are down (it must observe their fai
 ## 6. Data - [04 §2.7](../architecture/04-data-architecture.md)
 `incidents` (unique open per `(type, subject_id)`), `reconciliation_runs/_findings`, `dlq_replays`, `replayed_records`, `session_liveness`, `outbox_events`, `processed_events`.
 
+The open-incident and single-running-reconciliation constraints are enforced by partial unique indexes. `V2__subject_state.sql` guards against stale station and charger events using event time; event-driven incident timestamps use event time. Systemic telemetry silence opens one TOPIC incident, while charger-specific silence uses a cooldown/probe. Repairs require two consecutive observations, and R4 is never automatically repaired. Replay records are tracked in a ledger; replay is still at least once and consumers must be idempotent.
+
 ## 7. REST
 `GET /incidents`, `GET /incidents/{id}`, `POST /incidents/{id}/resolve`, `POST/GET /reconciliation/runs`, `GET /reconciliation/runs/{id}`, `GET /dlq`, `POST /dlq/{topic}/replay`, `GET /replays/{id}`.
 
