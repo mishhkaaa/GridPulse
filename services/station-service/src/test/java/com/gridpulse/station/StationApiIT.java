@@ -313,6 +313,17 @@ class StationApiIT {
     }
 
     @Test
+    void unknownChargerIncidentIsAcknowledgedWithoutRollingBackDedupe() throws Exception {
+        try (KafkaTestClient k = KafkaTestClient.forSharedKafka()) {
+            var event = EventFixtures.example("incident.created", "incidentId", "type", "TELEMETRY_SILENT", "subjectType", "CHARGER", "subjectId", UUID.randomUUID().toString());
+            UUID eventId = UUID.fromString(event.get("eventId").asString());
+            k.send(StationEventConsumer.INCIDENT_TOPIC, eventId.toString(), event.toString());
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                    assertThat(jdbc.sql("SELECT count(*) FROM processed_events WHERE event_id = :e").param("e", eventId).query(Long.class).single()).isEqualTo(1));
+        }
+    }
+
+    @Test
     void poisonSessionEventGoesToDlqAndConsumerKeepsWorking() throws Exception {
         try (KafkaTestClient k = KafkaTestClient.forSharedKafka()) {
             k.createTopics(1, StationEventConsumer.SESSION_TOPIC + ".dlq");

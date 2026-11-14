@@ -59,6 +59,7 @@ public class StationEventConsumer {
                     default -> { }
                 }
             } catch (com.gridpulse.platform.web.ApiException e) {
+                if (e.code() != com.gridpulse.platform.web.ErrorCode.NOT_FOUND) throw e;
                 // Unknown charger in an incident subject: not retryable, acknowledge and keep going (visible in the log, never blocks the partition).
                 log.warn("incident {} refers to unknown charger {}: {}", env.eventType(), chargerId, e.getMessage());
             }

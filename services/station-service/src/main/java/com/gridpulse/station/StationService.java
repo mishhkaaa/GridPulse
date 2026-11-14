@@ -192,7 +192,7 @@ public class StationService {
 
     // ---------------------------------------------------------------- charger faults (idempotent)
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public Charger faultCharger(UUID chargerId, FaultReason reason, UUID causationId) {
         var row = jdbc.sql("SELECT station_id, faulted FROM chargers WHERE charger_id = :id FOR UPDATE").param("id", chargerId)
                 .query((rs, i) -> new Object[]{rs.getObject("station_id", UUID.class), rs.getBoolean("faulted")}).optional()
@@ -208,7 +208,7 @@ public class StationService {
     }
 
     /** @param onlyIfReason if non-null the charger is recovered only when it was faulted for exactly this reason (used by incident-driven recovery). */
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public Charger recoverCharger(UUID chargerId, FaultReason onlyIfReason, UUID causationId) {
         var row = jdbc.sql("SELECT station_id, faulted, fault_reason FROM chargers WHERE charger_id = :id FOR UPDATE").param("id", chargerId)
                 .query((rs, i) -> new Object[]{rs.getObject("station_id", UUID.class), rs.getBoolean("faulted"), rs.getString("fault_reason")}).optional()
