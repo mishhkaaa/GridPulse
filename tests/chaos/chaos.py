@@ -19,6 +19,7 @@ Usage
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import random
@@ -131,8 +132,21 @@ class Ctx:
         self.t0 = time.time()
 
     def mark(self, event: str) -> float:
-        self.timeline[event] = ISO(NOW())
+        moment = NOW()
+        self.timeline[event] = ISO(moment)
         print(f"  [{time.time() - self.t0:6.1f}s] {event}", flush=True)
+        if getattr(self.args, "grafana_annotations", False):
+            password = os.environ.get("GRAFANA_ADMIN_PASSWORD")
+            if not password:
+                self.notes.append(f"Grafana annotation {event}: PENDING (GRAFANA_ADMIN_PASSWORD is unset)")
+            else:
+                try:
+                    r = self.env.http.post("http://localhost:3000/api/annotations", auth=(os.environ.get("GRAFANA_ADMIN_USER", "admin"), password),
+                                           json={"time": int(moment.timestamp() * 1000), "tags": ["gridpulse-chaos", self.name],
+                                                 "text": f"{self.name}: {event}"}, timeout=2.0)
+                    self.notes.append(f"Grafana annotation {event}: {'created' if r.status_code == 200 else 'PENDING (HTTP ' + str(r.status_code) + ')'}")
+                except Exception as exc:
+                    self.notes.append(f"Grafana annotation {event}: PENDING ({type(exc).__name__})")
         return time.time()
 
     def check(self, name: str, ok: bool, detail: str = "", against: str = "p2", **extra) -> bool:
@@ -427,27 +441,51 @@ def s_out_of_order(ctx: Ctx, d: float) -> None:
     from confluent_kafka import Producer
     p = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
     sid, cid, fid = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    ctx.notes.append(f"syntheticSession={sid} charger={cid} feeder={fid}")
     sys.path.insert(0, str(ROOT / "simulator"))
-    from gridpulse_sim.telemetry import build_reading, now_iso
+    from gridpulse_sim.telemetry import now_iso
     started = json.loads((ROOT / "docs/contracts/events/examples/charging.started.v1.example.json").read_text())
     started.update(eventId=str(uuid.uuid4()), aggregateId=sid, occurredAt=now_iso())
     started["payload"].update(sessionId=sid, chargerId=cid, feederId=fid, energyRequestedKwh=500.0)
     p.produce("gridpulse.session.events.v1", key=sid, value=json.dumps(started))
-    p.flush()
+    if p.flush(30):
+        raise RuntimeError("synthetic charging.started was not delivered")
+    try:
+        _out_of_order_work(ctx, p, sid, cid, fid)
+    finally:
+        # Even failed checks must not leave Incident monitoring a synthetic session indefinitely.
+        completed = json.loads((ROOT / "docs/contracts/events/examples/charging.completed.v1.example.json").read_text())
+        completed.update(eventId=str(uuid.uuid4()), aggregateId=sid, occurredAt=now_iso())
+        completed["payload"].update(sessionId=sid, chargerId=cid, feederId=fid, completedAt=now_iso())
+        p.produce("gridpulse.session.events.v1", key=sid, value=json.dumps(completed))
+        if p.flush(30):
+            raise RuntimeError("synthetic charging.completed was not delivered")
+
+
+def _out_of_order_work(ctx: Ctx, p, sid: str, cid: str, fid: str) -> None:
+    from confluent_kafka import Producer
+    from gridpulse_sim.telemetry import build_reading
     t0 = datetime.now(timezone.utc)
     readings = [build_reading(sid, cid, seq, ISO(t0.replace(microsecond=0) + timedelta(seconds=seq)), 7.0, seq * 0.05, min(100, 20 + seq * 0.1)) for seq in range(1, 121)]
     random.Random(7).shuffle(readings)
     half = len(readings) // 2
 
+    failures = []
     def send(batch, jitter):
-        pp = Producer({"bootstrap.servers": "localhost:9092"})
-        for r in batch:
-            pp.produce("gridpulse.telemetry.raw.v1", key=sid, value=json.dumps(r))
-            time.sleep(random.Random(r["payload"]["seq"]).random() * jitter)
-        pp.flush()
+        try:
+            pp = Producer({"bootstrap.servers": "localhost:9092"})
+            for r in batch:
+                pp.produce("gridpulse.telemetry.raw.v1", key=sid, value=json.dumps(r))
+                time.sleep(random.Random(r["payload"]["seq"]).random() * jitter)
+            if pp.flush(30):
+                raise RuntimeError("telemetry producer did not flush")
+        except Exception as exc:
+            failures.append(exc)
     th = [threading.Thread(target=send, args=(readings[:half], 0.04)), threading.Thread(target=send, args=(readings[half:], 0.04))]
     [x.start() for x in th]
     [x.join() for x in th]
+    if failures:
+        raise RuntimeError(f"telemetry producer failed: {failures[0]}") from failures[0]
     ctx.mark("shuffled_readings_sent")
     summ = wait_for(lambda: (lambda r: r.json() if r.status_code == 200 and r.json()["readingCount"] == 120 else None)(ctx.env.get("metering", f"/api/v1/metering/sessions/{sid}/summary")), 60, 1)
     ctx.check("all 120 shuffled readings stored", bool(summ), str(summ))
@@ -468,12 +506,6 @@ def s_out_of_order(ctx: Ctx, d: float) -> None:
     time.sleep(8)
     r = ctx.env.get("incident", "/api/v1/incidents", subjectId=station).json()
     ctx.check("a stale (older) station.offline delivered after a newer station.online does not open an incident", r["totalItems"] == 0, f"{r['totalItems']} incident(s)")
-    # Close the synthetic session so Incident does not monitor nonexistent telemetry indefinitely.
-    completed = json.loads((ROOT / "docs/contracts/events/examples/charging.completed.v1.example.json").read_text())
-    completed.update(eventId=str(uuid.uuid4()), aggregateId=sid, occurredAt=now_iso())
-    completed["payload"].update(sessionId=sid, chargerId=cid, feederId=fid, completedAt=now_iso())
-    p.produce("gridpulse.session.events.v1", key=sid, value=json.dumps(completed))
-    p.flush()
 
 
 def s_consumer_resume(ctx: Ctx, d: float) -> None:
@@ -577,6 +609,104 @@ def child_consume(topic: str, group: str, out: str, commit_every: int, pause_aft
                     time.sleep(1)  # parent kills this process after observing a deterministic mid-stream point
 
 
+def cleanup_synthetic(result_path: str, confirm: bool, dry_run: bool) -> int:
+    """Close only a synthetic session identified by a local out-of-order result, then resolve its test incident."""
+    import httpx
+    from confluent_kafka import Producer
+
+    path = Path(result_path).resolve(strict=True)
+    if not path.is_relative_to(RESULTS.resolve()) or not path.name.endswith("-out-of-order.json"):
+        raise ValueError("result must be an out-of-order JSON under tests/chaos/results")
+    evidence = json.loads(path.read_text(encoding="utf-8"))
+    if evidence.get("scenario") != "out-of-order" or "STUB" not in evidence.get("environment", ""):
+        raise ValueError("result must describe the isolated stub-backed out-of-order scenario")
+    checks = [c for c in evidence["checks"] if c["name"] == "all 120 shuffled readings stored" and c["status"] == "PASS"]
+    if len(checks) != 1:
+        raise ValueError("result does not identify exactly one successful synthetic session")
+    sid = str(uuid.UUID(ast.literal_eval(checks[0]["detail"])["sessionId"]))
+    stub_pids = _matching_pids(r"tests[\\/]stubs[\\/]p1_stubs\.py")
+    if not set(stub_pids).intersection(_listening_pids(8085)):
+        raise RuntimeError("refusing: the Person 1 stub does not own port 8085")
+    env = C.Env()
+    session = env.get("session", f"/api/v1/sessions/{sid}")
+    if session.status_code != 404:
+        raise RuntimeError(f"refusing: session lookup returned {session.status_code}, not 404")
+    readings = env.pages("metering", "/api/v1/metering/readings", sessionId=sid)
+    chargers = {str(uuid.UUID(x["chargerId"])) for x in readings}
+    if len(readings) != 120 or len(chargers) != 1:
+        raise RuntimeError("refusing: readings do not match the 120-reading single-charger test")
+    charger = chargers.pop()
+    incidents = [i for i in env.pages("incident", "/api/v1/incidents", type="TELEMETRY_SILENT", subjectId=charger) if i["status"] != "RESOLVED"]
+    print(f"PLAN: close synthetic session {sid}; resolve {len(incidents)} TELEMETRY_SILENT incident(s) for charger {charger}")
+    if dry_run:
+        return 0
+    if not confirm:
+        print("REFUSING: cleanup requires --confirm-destructive", file=sys.stderr)
+        return 3
+    event = json.loads((ROOT / "docs/contracts/events/examples/charging.cancelled.v1.example.json").read_text())
+    now = ISO(NOW())
+    event.update(eventId=str(uuid.uuid4()), aggregateId=sid, occurredAt=now)
+    event["payload"].update(sessionId=sid, chargerId=charger, previousStatus="CHARGING", cancelledAt=now)
+    producer = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    producer.produce("gridpulse.session.events.v1", key=sid, value=json.dumps(event))
+    if producer.flush(30):
+        raise RuntimeError("synthetic cancellation was not delivered")
+    for group in ("incident-recovery-service", "metering-service"):
+        drained, _, detail = C.wait_group_drained(group, 120)
+        if not drained:
+            raise RuntimeError(f"{group} did not drain after cancellation: {detail}")
+    for incident in incidents:
+        response = env.http.post(env.urls["incident"] + f"/api/v1/incidents/{incident['incidentId']}/resolve")
+        response.raise_for_status()
+        print(f"resolved test incident {incident['incidentId']}: {response.json()['status']}")
+    print("synthetic cancellation delivered and consumers drained")
+    return 0
+
+
+def cleanup_failed_synthetic(result_path: str, session_id: str, charger_id: str, confirm: bool, dry_run: bool) -> int:
+    """Resolve an incident from a failed, already-finalized zero-reading test fixture, with independent guards."""
+    path = Path(result_path).resolve(strict=True)
+    if not path.is_relative_to(RESULTS.resolve()) or not path.name.endswith("-out-of-order.json"):
+        raise ValueError("result must be an out-of-order JSON under tests/chaos/results")
+    evidence = json.loads(path.read_text(encoding="utf-8"))
+    if evidence.get("scenario") != "out-of-order" or evidence.get("passed") is not False or "STUB" not in evidence.get("environment", ""):
+        raise ValueError("result must be a failed, stub-backed out-of-order scenario")
+    sid, cid = str(uuid.UUID(session_id)), str(uuid.UUID(charger_id))
+    if not set(_matching_pids(r"tests[\\/]stubs[\\/]p1_stubs\.py")).intersection(_listening_pids(8085)):
+        raise RuntimeError("refusing: the Person 1 stub does not own port 8085")
+    env = C.Env()
+    if env.get("session", f"/api/v1/sessions/{sid}").status_code != 404 or env.get("station", f"/api/v1/chargers/{cid}").status_code != 404:
+        raise RuntimeError("refusing: session or charger exists in an owner API")
+    if env.pages("metering", "/api/v1/metering/readings", sessionId=sid):
+        raise RuntimeError("refusing: fixture has readings; use the normal synthetic cleanup")
+    # UUIDs above are canonicalized before inclusion. This query is read-only and restricted to the isolated Metering DB.
+    sql = ("SELECT status,energy_requested_kwh,updated_at FROM session_meter_state "
+           f"WHERE session_id='{sid}' AND charger_id='{cid}'")
+    db = run(["docker", "exec", "gridpulse-postgres-1", "psql", "-U", "postgres", "-d", "metering_db", "-A", "-t", "-F", "|", "-c", sql])
+    fields = db.stdout.strip().split("|")
+    start = datetime.fromisoformat(evidence["startedAt"].replace("Z", "+00:00"))
+    end = datetime.fromisoformat(evidence["finishedAt"].replace("Z", "+00:00"))
+    if db.returncode or len(fields) != 3 or fields[0] != "FINALIZED" or float(fields[1]) != 500.0:
+        raise RuntimeError("refusing: no matching finalized 500-kWh synthetic Metering state")
+    finalized = datetime.fromisoformat(fields[2].strip())
+    if not start <= finalized <= end + timedelta(seconds=15):
+        raise RuntimeError("refusing: fixture finalization falls outside the recorded test window")
+    incidents = [i for i in env.pages("incident", "/api/v1/incidents", type="TELEMETRY_SILENT", subjectId=cid) if i["status"] != "RESOLVED"]
+    if len(incidents) != 1 or not start <= datetime.fromisoformat(incidents[0]["openedAt"].replace("Z", "+00:00")) <= end:
+        raise RuntimeError("refusing: expected one matching incident opened during this failed test")
+    incident = incidents[0]
+    print(f"PLAN: resolve test incident {incident['incidentId']} for finalized zero-reading fixture {sid}")
+    if dry_run:
+        return 0
+    if not confirm:
+        print("REFUSING: cleanup requires --confirm-destructive", file=sys.stderr)
+        return 3
+    response = env.http.post(env.urls["incident"] + f"/api/v1/incidents/{incident['incidentId']}/resolve")
+    response.raise_for_status()
+    print(f"resolved test incident {incident['incidentId']}: {response.json()['status']}")
+    return 0
+
+
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "--child-consume":
         child_consume(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6]) if len(sys.argv) > 6 else 0)
@@ -584,6 +714,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list")
+    cleanup = sub.add_parser("cleanup-synthetic", help="close a documented out-of-order synthetic session and its test incident")
+    cleanup.add_argument("result")
+    cleanup.add_argument("--confirm-destructive", action="store_true")
+    cleanup.add_argument("--dry-run", action="store_true")
+    failed_cleanup = sub.add_parser("cleanup-failed-synthetic", help="resolve the incident of a proven finalized failed-test fixture")
+    failed_cleanup.add_argument("result")
+    failed_cleanup.add_argument("--session-id", required=True)
+    failed_cleanup.add_argument("--charger-id", required=True)
+    failed_cleanup.add_argument("--confirm-destructive", action="store_true")
+    failed_cleanup.add_argument("--dry-run", action="store_true")
     r = sub.add_parser("run")
     r.add_argument("scenario", choices=sorted(SCENARIOS))
     r.add_argument("--duration-sec", type=float, help="how long the fault lasts (scenario default otherwise)")
@@ -591,8 +731,13 @@ def main() -> int:
     r.add_argument("--allow-infra", action="store_true", help="additionally REQUIRED for container faults (kafka-pause)")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--p1-real", action="store_true", help="Person 1 services are the real implementations, not stubs (changes what the report says was verified)")
+    r.add_argument("--grafana-annotations", action="store_true", help="write local Grafana timeline annotations; requires GRAFANA_ADMIN_PASSWORD environment variable")
     r.add_argument("--restart-cmd", help="allocation-harness: shell command that restarts the Allocation Service")
     a = ap.parse_args()
+    if a.cmd == "cleanup-synthetic":
+        return cleanup_synthetic(a.result, a.confirm_destructive, a.dry_run)
+    if a.cmd == "cleanup-failed-synthetic":
+        return cleanup_failed_synthetic(a.result, a.session_id, a.charger_id, a.confirm_destructive, a.dry_run)
     if a.cmd == "list":
         for k, (_, d, kind) in SCENARIOS.items():
             print(f"{k:20s} default {d:>3.0f}s  kind={kind:10s} {SCENARIOS[k][0].__doc__.strip().splitlines()[0]}")

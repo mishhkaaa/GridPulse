@@ -1,3 +1,3 @@
 # tests/performance
 
-**Status: not implemented.** k6 scripts for Experiments 1-3 (P1-16) and `soak/` runner for Experiment 4 (P2-17). See [docs/experiments](../../docs/experiments/results-template.md). Raw results go to git-ignored `results/raw/`.
+Person 1's k6 scripts for Experiments 1-3 remain pending. Person 2's `soak/runner.py` runs a scenario, records periodic Prometheus, Docker and database-size samples, invokes invariant checks and dry-run reconciliation, and writes OLS trends and non-overlapping first/last-window comparisons. Raw output defaults to the git-ignored `results/raw/` directory. Run `python tests/performance/soak/runner.py --help` for options; `--real-p1` is appropriate only when the real owner services are running. A successful runner exit is **not** an experiment pass. Full-duration prerequisites and outcomes remain pending; see [soak experiment](../../docs/experiments/soak-testing.md).

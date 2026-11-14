@@ -1,0 +1,56 @@
+{
+  "scenario": "out-of-order",
+  "startedAt": "2026-11-14T05:28:30.350Z",
+  "finishedAt": "2026-11-14T05:28:40.151Z",
+  "faultDurationSec": 0,
+  "environment": "isolated local stack: Person 2 services + Person 1 STUBS",
+  "passed": true,
+  "timeline": {
+    "start": "2026-11-14T05:28:30.350Z",
+    "shuffled_readings_sent": "2026-11-14T05:28:31.855Z",
+    "end": "2026-11-14T05:28:40.151Z"
+  },
+  "metrics": {},
+  "notes": [
+    "Grafana annotation start: created",
+    "syntheticSession=699de1b8-2134-42e2-868e-e1deca6d611b charger=80477bfb-8529-4206-9dec-11ffbab84298 feeder=d565c620-9359-458f-bc70-8526525305f7",
+    "Grafana annotation shuffled_readings_sent: created",
+    "Grafana annotation end: created"
+  ],
+  "error": null,
+  "counts": {
+    "passed": 4,
+    "failed": 0,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "all 120 shuffled readings stored",
+      "status": "PASS",
+      "detail": "{'sessionId': '699de1b8-2134-42e2-868e-e1deca6d611b', 'deliveredEnergyKwh': 6.0, 'latestPowerKw': 7.0, 'latestSocPercent': 32.0, 'readingCount': 120, 'lastSeq': 120, 'gapCount': 0, 'lastMeasuredAt': '2026-11-14T05:30:30Z'}",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "latest values follow the highest seq, not arrival order",
+      "status": "PASS",
+      "detail": "{'sessionId': '699de1b8-2134-42e2-868e-e1deca6d611b', 'deliveredEnergyKwh': 6.0, 'latestPowerKw': 7.0, 'latestSocPercent': 32.0, 'readingCount': 120, 'lastSeq': 120, 'gapCount': 0, 'lastMeasuredAt': '2026-11-14T05:30:30Z'}",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "meter readings of 699de1b8: (sessionId, seq) unique, energy cumulative and non-decreasing",
+      "status": "PASS",
+      "detail": "120 readings, 0 duplicate seq",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "a stale (older) station.offline delivered after a newer station.online does not open an incident",
+      "status": "PASS",
+      "detail": "0 incident(s)",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}

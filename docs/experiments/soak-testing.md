@@ -15,10 +15,12 @@ Full stack, reference laptop plugged in, sleep disabled, **fixed JVM heaps** (e.
 Clean state; baseline 10 min; disk space >= 10 GB free; Prometheus retention >= test duration; logs rotated or limited; no deployments during the run.
 
 ## 5. Workload
-Simulator scenario `soak.json` (to be created in P2-09, derived from normal demand + peaks): constant mean arrivals sized to hold ~40-60 % of total feeder capacity on average, two demand peaks per simulated day with `speed` chosen so a "day" lasts ~1 h wall; background faults at low rate (`chargerDisconnectProbability` 2 %, one short station outage per simulated day). Fixed seed recorded.
+Simulator scenario `soak.json`: mean arrivals with two demand peaks per simulated day and `speed` chosen so a "day" lasts ~1 h wall; low-rate charger disconnects and one configured station outage. Actual capacity utilization must be measured; it is not guaranteed by the scenario. Fixed seed recorded.
 
 ## 6. Procedure
 Record env; start annotation; start simulator; every 15 minutes the soak runner (P2-17) samples: JVM heap-after-GC, RSS, threads, open FDs, Hikari active/pending, Kafka lag, outbox pending, table sizes (`pg_total_relation_size` via a read-only query role), session counts per status, throughput, p95, error counts; every hour run invariant checkers and a reconciliation run (record findings). At the end: stop arrivals, drain, final checks. Analysis script fits a linear trend to each series (slope + significance) and compares first-hour vs last-hour statistics.
+
+Local runner: `python tests/performance/soak/runner.py --scenario simulator/scenarios/soak.json`. It writes metadata, simulator output, samples, checks and trend analysis under `tests/performance/results/raw/`; use `--duration-hours 8` for the eight-hour target and `--real-p1` only against the real owner services. Missing series and cross-service PENDING checks are recorded rather than treated as zero or passes. The default scenario targets the gateway and requires the full stack. The runner requests **dry-run** reconciliation and performs read-only database-size queries through the local PostgreSQL role; establish a dedicated read-only role before a shared-environment run. It does not collect GC logs or Grafana screenshots automatically, and reports heap-live metrics only where exposed; collect the remaining evidence separately. OLS p-values assume independent residuals and should not be treated as conclusive for autocorrelated time series. A full two-hour or eight-hour experiment has not yet been run.
 
 ## 7. Metrics
 Series listed above; derived: heap-after-GC slope (MB/h), throughput drift %, lag trend, reconciliation findings per hour (should not grow), restart counts.

@@ -1,0 +1,41 @@
+{
+  "scenario": "out-of-order",
+  "startedAt": "2026-11-14T05:22:56.668Z",
+  "finishedAt": "2026-11-14T05:24:06.605Z",
+  "faultDurationSec": 0,
+  "environment": "isolated local stack: Person 2 services + Person 1 STUBS",
+  "passed": false,
+  "timeline": {
+    "start": "2026-11-14T05:22:56.668Z",
+    "shuffled_readings_sent": "2026-11-14T05:22:57.603Z",
+    "end": "2026-11-14T05:24:06.605Z"
+  },
+  "metrics": {},
+  "notes": [
+    "Grafana annotation start: created",
+    "Grafana annotation shuffled_readings_sent: created",
+    "Grafana annotation end: created"
+  ],
+  "error": null,
+  "counts": {
+    "passed": 1,
+    "failed": 1,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "all 120 shuffled readings stored",
+      "status": "FAIL",
+      "detail": "None",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "a stale (older) station.offline delivered after a newer station.online does not open an incident",
+      "status": "PASS",
+      "detail": "0 incident(s)",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}

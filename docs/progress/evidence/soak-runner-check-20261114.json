@@ -1,0 +1,46 @@
+{
+  "scope": "short stub-backed runner validation; not a soak experiment",
+  "startedAt": "2026-11-14T05:29:48.622494Z",
+  "finishedAt": "2026-11-14T05:32:18.719674Z",
+  "simulatorExitCode": 0,
+  "experimentVerdict": "PENDING: inspect prerequisites, findings, full-duration evidence and integration",
+  "sampleCount": 5,
+  "sampleElapsedSec": [
+    0.56,
+    36.146,
+    71.008,
+    104.593,
+    128.344
+  ],
+  "trendSeries": 37,
+  "missingSeriesAtEnd": {
+    "processRssBytes": "series absent",
+    "consumerLag": "non-finite value"
+  },
+  "databaseStatus": {
+    "vehicle_db": "OBSERVED",
+    "station_db": "OBSERVED",
+    "metering_db": "OBSERVED",
+    "incident_db": "OBSERVED"
+  },
+  "brokerLagStatus": {
+    "station-service": "OBSERVED",
+    "metering-service": "OBSERVED",
+    "incident-recovery-service": "OBSERVED"
+  },
+  "checkPhases": [
+    "periodic",
+    "periodic",
+    "final"
+  ],
+  "reconciliationStatuses": [
+    "COMPLETED",
+    "COMPLETED",
+    "COMPLETED"
+  ],
+  "invariantExitCodes": [
+    0,
+    0,
+    0
+  ]
+}
