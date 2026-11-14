@@ -166,7 +166,7 @@ def main() -> int:
     topo = json.loads((run_dir / "sim" / "topology.json").read_text()) if (run_dir / "sim" / "topology.json").exists() else {"stations": {"0": {"stationId": ""}}}
     victim = topo["stations"]["0"]["stationId"]
     run_end = summary.get("wallFinishedAt", datetime.now(timezone.utc).isoformat())
-    outage = [i for i in get("incident", "/api/v1/incidents", type="STATION_OUTAGE", subjectId=victim, size=50)["items"] if i["openedAt"] <= run_end]
+    outage = [i for i in get_pages("incident", "/api/v1/incidents", type="STATION_OUTAGE", subjectId=victim) if i["openedAt"] <= run_end]
     check("8 exactly one STATION_OUTAGE incident was opened for the failed station during the run (dedup)", len(outage) == 1, f"{len(outage)} incident(s) for station {victim[:8]}")
     if outage:
         i = outage[0]
@@ -187,7 +187,7 @@ def main() -> int:
         check("8-9 every pause caused by the outage was followed by a resume", len(resumed) >= len(paused), f"{len(paused)} paused, {len(resumed)} resumed")
 
     print("10. consistency, hygiene, observability")
-    open_bad = [i for i in get("incident", "/api/v1/incidents", size=200)["items"] if i["status"] != "RESOLVED" and i["type"] in ("TELEMETRY_SILENT", "CONSUMER_DLQ", "RESERVATION_ORPHAN")]
+    open_bad = [i for i in get_pages("incident", "/api/v1/incidents") if i["status"] != "RESOLVED" and i["type"] in ("TELEMETRY_SILENT", "CONSUMER_DLQ", "RESERVATION_ORPHAN")]
     check("10 no TELEMETRY_SILENT / CONSUMER_DLQ / RESERVATION_ORPHAN incident is open", not open_bad, str([(i["type"], i["subjectId"]) for i in open_bad]))
     for n in (1, 2):
         run = http.post(URLS["incident"] + "/api/v1/reconciliation/runs", json={"dryRun": False}).json()

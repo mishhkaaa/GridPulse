@@ -32,7 +32,7 @@ PROM_QUERIES = {
     "httpRequestsPerSec": "sum(rate(gridpulse_sim_http_requests_total[5m]))",
     "httpErrorsPerSec": "sum(rate(gridpulse_sim_http_errors_total[5m]))",
     "httpErrorFraction": "sum(rate(gridpulse_sim_http_errors_total[5m])) / clamp_min(sum(rate(gridpulse_sim_http_requests_total[5m])), 1e-12)",
-    "httpP95Millis": "gridpulse_sim_http_latency_p95_ms",
+    "cumulativeHttpP95Millis": "gridpulse_sim_http_latency_p95_ms",
     "activeSessions": "gridpulse_sim_active_sessions",
 }
 CONTAINERS = ("gridpulse-postgres-1", "gridpulse-redis-1", "gridpulse-kafka-1")
@@ -224,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
             "platform": platform.platform(), "python": sys.version, "diskFreeBytes": free,
             "preconditions": {"tenGiBFree": free >= 10 * 1024**3, "baselineAndFullStack": "PENDING: operator must verify"},
             "limitations": ["GC logs, after-full-GC heap and Grafana screenshots require separate collection when unavailable",
+                            "The simulator p95 is cumulative, not a per-window latency histogram; it cannot alone prove first-hour versus last-hour p95.",
                             "Database-size sampling uses a read-only SELECT through the local postgres role; provision a dedicated read-only role for shared environments.",
                             "The tool reports observations, not experiment success; real integration and full-duration prerequisites must be verified."]}
     write_json(out / "metadata.json", meta)
