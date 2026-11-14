@@ -34,8 +34,8 @@ bash scripts/infra-down.sh --volumes # stop and DELETE all data
 ```
 Re-initialising PostgreSQL (the init script runs only on an empty volume): `infra-down.sh --volumes`, then `infra-up.sh`.
 
-## 4. Running services (once they exist)
-Each service: `cd services/<name> && ./mvnw spring-boot:run` (ports in [09 §2](../architecture/09-deployment.md)). Start order for end-to-end: discovery-server, gateway, then any services. Frontend: `cd frontend && npm ci && npm run dev`. Simulator: `cd simulator && pip install -e . && python -m gridpulse_sim run scenarios/<file>.json`.
+## 4. Running the Person 2 standalone stack
+From the repository root in Git Bash, run `bash scripts/infra-up.sh`, then `bash scripts/p2-up.sh --build --fast`. This starts the four Person 2 services and Person 1 stubs; `python tests/integration/p2_smoke.py` checks the local flow. Stop those local processes with `bash scripts/p2-down.sh`. On this Windows machine use `POSTGRES_PORT=5433` and `REDIS_PORT=6380` in the ignored `.env` to avoid unrelated services. Use the root Maven wrapper (`./mvnw`, or `mvnw.cmd` in PowerShell) and Java 21 or newer. Stop the local service processes before rebuilding their locked jars. Gateway and discovery are not yet available here. Simulator: `cd simulator && pip install -e . && python -m gridpulse_sim run scenarios/<file>.json`.
 
 ## 5. Working on a subset
 Grid only: infra + grid service. Allocation: infra + allocation + Prism/WireMock mocks of Grid and Station ([parallel-workflow §5](parallel-workflow.md)). Turn the `obs` profile off when not needed (saves ~1.4 GB).

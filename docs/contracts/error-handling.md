@@ -38,7 +38,7 @@ Every non-2xx response from any GridPulse HTTP API uses **RFC 9457 problem detai
 1. `detail` is human text and may change; `code` and `type` are contract.
 2. Never leak stack traces, SQL, hostnames, or secrets. Log the exception with the `correlationId`.
 3. 5xx caused by a dependency is always `503 DEPENDENCY_UNAVAILABLE` (never a bare 500) with `Retry-After`.
-4. `POST` replays via idempotency return the original status code (201/202) with the original body; the second response also carries header `Idempotent-Replay: true`.
+4. `POST` replays via idempotency return status 200 with the original body and header `Idempotent-Replay: true`, as specified by the relevant OpenAPI operations.
 5. Validation errors report **all** field errors at once.
 6. Event consumers do not return errors; failures follow retry -> DLQ ([03 §5](../architecture/03-communication-patterns.md)). DLQ records carry `x-dlq-reason`.
 7. Domain "refusals" that are normal outcomes of the protocol (e.g. `INSUFFICIENT_CAPACITY`) are 409 with a domain code, never 500, and increment domain counters, not error counters.
