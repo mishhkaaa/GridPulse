@@ -1,0 +1,54 @@
+{
+  "scenario": "kafka-pause",
+  "startedAt": "2026-11-14T04:33:44.977Z",
+  "finishedAt": "2026-11-14T04:34:12.143Z",
+  "faultDurationSec": 20.0,
+  "environment": "isolated local stack: Person 2 services + Person 1 STUBS",
+  "passed": true,
+  "timeline": {
+    "start": "2026-11-14T04:33:44.977Z",
+    "kafka_paused": "2026-11-14T04:33:45.292Z",
+    "kafka_unpaused": "2026-11-14T04:34:05.767Z",
+    "end": "2026-11-14T04:34:12.143Z"
+  },
+  "metrics": {},
+  "notes": [
+    "duplicate vehicle.registered deliveries (allowed, at-least-once): 2"
+  ],
+  "error": null,
+  "counts": {
+    "passed": 4,
+    "failed": 0,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "Vehicle API stays available and accepts writes while Kafka is down (transactional outbox)",
+      "status": "PASS",
+      "detail": "38 x 201 of 38 requests",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "backlog is visible in gridpulse_outbox_pending",
+      "status": "PASS",
+      "detail": "pending 0 -> 38",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "outbox drained after the broker returned",
+      "status": "PASS",
+      "detail": "2026-11-14T04:34:05.767Z -> drained",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "no acknowledged write lost its event: every registered vehicle has a vehicle.registered event",
+      "status": "PASS",
+      "detail": "38/38",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}
