@@ -36,7 +36,7 @@ Behaviour matches §2 or deviations are documented as findings; zero invariant v
 Duplicate delivery after crash (must be absorbed); rebalance storms delaying recovery; Eureka stale instances causing 503s briefly; Hikari/Kafka reconnect delays; Station false offline after restart (bug if seen); Metering partition missing after restart; outbox relay double-publish.
 
 ## 10. Data collection / 11. Result storage
-`chaos.py` writes `timeline.json` (kill/restart timestamps, convergence time) and Grafana annotations; metrics exported for the window; layout `docs/experiments/results/exp5-chaos/<ts>-<svc>-<short|long>-run<N>/`.
+The local harness writes a result JSON containing a timeline, checks and metric snapshots under `tests/chaos/results/`; selected evidence is committed under `docs/progress/evidence/`. Grafana annotations and the complete repeated experiment archive remain pending. List scenarios with `python tests/chaos/chaos.py list`, preview with `python tests/chaos/chaos.py run station-kill --dry-run`, and run an isolated fault with `python tests/chaos/chaos.py run station-kill --duration-sec 20 --confirm-destructive`. Kafka pause additionally requires `--allow-infra`. See [chaos README](../../tests/chaos/README.md) for safety and scenario details.
 
 ## 12. Cleanup
 Restart everything, reconcile, audit, cancel leftover sessions, verify no incident remains OPEN (or document why).

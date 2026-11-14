@@ -468,6 +468,12 @@ def s_out_of_order(ctx: Ctx, d: float) -> None:
     time.sleep(8)
     r = ctx.env.get("incident", "/api/v1/incidents", subjectId=station).json()
     ctx.check("a stale (older) station.offline delivered after a newer station.online does not open an incident", r["totalItems"] == 0, f"{r['totalItems']} incident(s)")
+    # Close the synthetic session so Incident does not monitor nonexistent telemetry indefinitely.
+    completed = json.loads((ROOT / "docs/contracts/events/examples/charging.completed.v1.example.json").read_text())
+    completed.update(eventId=str(uuid.uuid4()), aggregateId=sid, occurredAt=now_iso())
+    completed["payload"].update(sessionId=sid, chargerId=cid, feederId=fid, completedAt=now_iso())
+    p.produce("gridpulse.session.events.v1", key=sid, value=json.dumps(completed))
+    p.flush()
 
 
 def s_consumer_resume(ctx: Ctx, d: float) -> None:
