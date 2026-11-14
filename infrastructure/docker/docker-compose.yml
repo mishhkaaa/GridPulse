@@ -1,17 +1,92 @@
-# GridPulse shared infrastructure (SKELETON).
-# Contains ONLY third-party infrastructure. Business services, gateway, eureka, simulator and frontend are
-# started from the IDE / Maven during development and are added here as `apps` profile services once they have Dockerfiles
-# (see docs/architecture/09-deployment.md).
+# GridPulse infrastructure and Person 2 application containers.
 # VERIFIED 2026-11-13 (Docker 29.2, Windows): both profiles start, 7 DBs + roles created, 16 topics created,
 # Grafana datasources provisioned, Tempo ready, Prometheus scraping. App scrape targets are down until services exist.
 #
 # Profiles:   infra  -> postgres, redis, kafka, kafka-init
 #             obs    -> prometheus, grafana, tempo
+#             apps   -> the four Person 2 services (Person 1 services are not included)
 # Run from repo root:  docker compose --env-file .env -f infrastructure/docker/docker-compose.yml --profile infra up -d
 
 name: gridpulse
 
 services:
+  vehicle-service:
+    profiles: [apps]
+    build: { context: ../../services/vehicle-service }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/vehicle_db
+      DB_USER: gp_vehicle
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+      KAFKA_BOOTSTRAP: kafka:19092
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+    ports: ["8081:8081"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    mem_limit: 512m
+
+  station-service:
+    profiles: [apps]
+    build: { context: ../../services/station-service }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/station_db
+      DB_USER: gp_station
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+      KAFKA_BOOTSTRAP: kafka:19092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      HEARTBEAT_TIMEOUT_SEC: ${HEARTBEAT_TIMEOUT_SEC:-15}
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+    ports: ["8082:8082"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    mem_limit: 512m
+
+  metering-service:
+    profiles: [apps]
+    build: { context: ../../services/metering-service }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/metering_db
+      DB_USER: gp_metering
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+      KAFKA_BOOTSTRAP: kafka:19092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PROGRESS_MIN_INTERVAL_MS: ${PROGRESS_MIN_INTERVAL_MS:-2000}
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+    ports: ["8086:8086"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    mem_limit: 512m
+
+  incident-recovery-service:
+    profiles: [apps]
+    build: { context: ../../services/incident-recovery-service }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/incident_db
+      DB_USER: gp_incident
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+      KAFKA_BOOTSTRAP: kafka:19092
+      GRID_URL: http://host.docker.internal:8083
+      SESSION_URL: http://host.docker.internal:8085
+      STATION_URL: http://station-service:8082
+      TELEMETRY_SILENT_AFTER_SEC: ${TELEMETRY_SILENT_AFTER_SEC:-30}
+      RECONCILIATION_INTERVAL_MS: ${RECONCILIATION_INTERVAL_MS:-60000}
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+    ports: ["8087:8087"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    mem_limit: 512m
+
   postgres:
     image: postgres:17.11-alpine
     profiles: [infra]

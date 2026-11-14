@@ -45,6 +45,19 @@ def get(svc: str, path: str, **params):
     return r.json() if r.content else None
 
 
+def get_pages(svc: str, path: str, **params) -> list[dict]:
+    """Read every page; a long-lived local database may contain more than one page."""
+    items, page = [], 0
+    while True:
+        r = http.get(URLS[svc] + path, params={**params, "page": page, "size": 200})
+        r.raise_for_status()
+        body = r.json()
+        items.extend(body["items"])
+        page += 1
+        if page >= body.get("totalPages", 0):
+            return items
+
+
 def wait_for(pred, timeout: float, every: float = 1.0):
     end = time.time() + timeout
     last = None
@@ -112,15 +125,17 @@ def main() -> int:
     check("5 telemetry published without send errors", c.get("telemetryReadingsSent", 0) > 100 and c.get("telemetrySendErrors", 1) == 0, f"{c.get('telemetryReadingsSent')} readings")
     check("simulator HTTP error rate is zero", summary["http"].get("errors", 1) == 0, str(summary["http"].get("statusCounts")))
 
-    sessions = [s for s in get("session", "/api/v1/sessions", size=200)["items"] if s["createdAt"] >= started.isoformat()[:19]]
+    sessions = [s for s in get_pages("session", "/api/v1/sessions") if s["createdAt"] >= started.isoformat()[:19]]
     by_status: dict[str, int] = {}
     for s in sessions:
         by_status[s["status"]] = by_status.get(s["status"], 0) + 1
     print("   sessions by status:", by_status)
     check("4 sessions started charging on chargers claimed through the REAL Station API", sum(1 for s in sessions if s.get("chargerId")) >= 3, str(by_status))
-    claims = get("station", "/api/v1/claims", size=200)["items"]
-    mine = {s["sessionId"] for s in sessions}
-    check("4 Station Service holds claims for those sessions", any(cl["sessionId"] in mine for cl in claims), f"{sum(1 for cl in claims if cl['sessionId'] in mine)} claims")
+    started_sessions = [s for s in sessions if s.get("chargerId")]
+    claims = {s["sessionId"]: get_pages("station", "/api/v1/claims", sessionId=s["sessionId"]) for s in started_sessions}
+    matched = sum(any(c["chargerId"] == s["chargerId"] for c in claims[s["sessionId"]]) for s in started_sessions)
+    check("4 Station Service has matching claims for the started sessions", bool(started_sessions) and matched == len(started_sessions),
+          f"{matched}/{len(started_sessions)} sessions have matching claims")
 
     completed = [s for s in sessions if s["status"] == "COMPLETED"]
     check("6 sessions completed (completion decided by Metering progress, not by the simulator)", len(completed) >= 2, f"{len(completed)} completed")

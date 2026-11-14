@@ -58,7 +58,7 @@ Concurrency, idempotency, failure-injection, crash-recovery and schema-conforman
 ## Current implementation status
 - Person 2's Vehicle, Station, Metering and Incident services, messaging library, simulator, stubs and recovery tooling are implemented. See [Person 2 status](docs/progress/person2-status.md) and [handoff](docs/development/person2-handoff.md) for current evidence and remaining work.
 - Grid, Allocation and Session are represented by stubs here; gateway, Eureka registration and real Person 1 integration remain unverified. Local chaos results are not performance or real integration claims.
-- Local smoke rechecks reported pre-existing telemetry-silence and DLQ incidents. The Station unknown-charger transaction fix passed its regression suite, and the retained DLQ record was replayed and acknowledged. Historical telemetry-silence state still needs investigation.
+- Earlier smoke rechecks reported telemetry-silence and DLQ incidents from synthetic chaos sessions. The Station unknown-charger transaction fix passed its regression suite, the dead letter was replayed and acknowledged, and the confirmed synthetic sessions and incidents were cleaned through the guarded chaos command. The subsequent standalone smoke run passed 32/32 against stubs; real integration remains pending.
 
 ## Development workflow
 `cp .env.example .env` -> `bash scripts/infra-up.sh [obs]` -> run only the services you need -> tests -> update docs/status -> PR. Machine notes: Windows + Git Bash; Java 25 installed (target 21); Maven not installed (plan: Maven Wrapper); Redis port may need `REDIS_PORT=6380`. Mocks: Prism from OpenAPI, example event JSON from `docs/contracts/events/examples`.

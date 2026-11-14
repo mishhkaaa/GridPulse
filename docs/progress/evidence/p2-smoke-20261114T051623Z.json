@@ -1,0 +1,207 @@
+{
+  "startedAt": "2026-11-14T05:16:23.174900+00:00",
+  "finishedAt": "2026-11-14T05:18:54.375245+00:00",
+  "passed": false,
+  "environment": "standalone: Person 2 services + Person 1 STUBS (tests/stubs/p1_stubs.py)",
+  "simulator": {
+    "runId": "a9c6e315-7759-46ca-9035-675e19aaa4cd",
+    "scenarioName": "p2-standalone-smoke",
+    "scenarioSha256": "2fdbedcb451e8a11a030389538ae07596bf158c4393f6e34140d700c814e5865",
+    "actionPlanSha256": "cb4074970b069c54a194e7e7fb8217147923fc81464049e3d0670fe659a7aeaa",
+    "seed": 20261113,
+    "speed": 60,
+    "wallStartedAt": "2026-11-14T05:16:30.166Z",
+    "wallFinishedAt": "2026-11-14T05:18:36.348Z",
+    "simDurationSec": 4200.0,
+    "counts": {
+      "vehiclesRegistered": 6,
+      "stationsRegistered": 4,
+      "feedersCreated": 1,
+      "sessionsRequested": 11,
+      "sessionsCancelled": 0,
+      "faultsInjected": 1,
+      "telemetryReadingsSent": 492,
+      "telemetrySendErrors": 0
+    },
+    "http": {
+      "requests": 527,
+      "errors": 0,
+      "statusCounts": {
+        "201": 11,
+        "204": 230,
+        "202": 11,
+        "200": 275
+      },
+      "latencyMs": {
+        "p50": 3.382,
+        "p95": 24.013,
+        "p99": 192.126
+      }
+    }
+  },
+  "sessionsByStatus": {
+    "COMPLETED": 11
+  },
+  "checks": [
+    {
+      "check": "vehicle reachable",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "station reachable",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "grid reachable (STUB)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "session reachable (STUB)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "metering reachable",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "incident reachable",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "simulator finished (exit 0)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "2 simulator registered 1 feeder, 4 stations, 6 vehicles through the public APIs",
+      "passed": true,
+      "detail": "{'vehiclesRegistered': 6, 'stationsRegistered': 4, 'feedersCreated': 1, 'sessionsRequested': 11, 'sessionsCancelled': 0, 'faultsInjected': 1, 'telemetryReadingsSent': 492, 'telemetrySendErrors': 0}"
+    },
+    {
+      "check": "3 demand generated (sessions requested)",
+      "passed": true,
+      "detail": "11 sessions"
+    },
+    {
+      "check": "5 telemetry published without send errors",
+      "passed": true,
+      "detail": "492 readings"
+    },
+    {
+      "check": "simulator HTTP error rate is zero",
+      "passed": true,
+      "detail": "{'201': 11, '204': 230, '202': 11, '200': 275}"
+    },
+    {
+      "check": "4 sessions started charging on chargers claimed through the REAL Station API",
+      "passed": true,
+      "detail": "{'COMPLETED': 11}"
+    },
+    {
+      "check": "4 Station Service holds claims for those sessions",
+      "passed": false,
+      "detail": "0 claims"
+    },
+    {
+      "check": "6 sessions completed (completion decided by Metering progress, not by the simulator)",
+      "passed": true,
+      "detail": "11 completed"
+    },
+    {
+      "check": "5 metering summary of session 7e8aa26e: energy >= requested, no gaps",
+      "passed": true,
+      "detail": "delivered 2.64 / requested 2.64 kWh, 44 readings"
+    },
+    {
+      "check": "5 metering summary of session c1e20bc9: energy >= requested, no gaps",
+      "passed": true,
+      "detail": "delivered 3.4797 / requested 3.36 kWh, 58 readings"
+    },
+    {
+      "check": "5 metering summary of session 73e6700b: energy >= requested, no gaps",
+      "passed": true,
+      "detail": "delivered 3.24 / requested 3.24 kWh, 54 readings"
+    },
+    {
+      "check": "7 60 duplicate readings re-published: count and delivered energy unchanged",
+      "passed": true,
+      "detail": "44 -> 44 readings, 2.64 -> 2.64 kWh"
+    },
+    {
+      "check": "8 exactly one STATION_OUTAGE incident was opened for the failed station during the run (dedup)",
+      "passed": true,
+      "detail": "1 incident(s) for station da3d8c2d"
+    },
+    {
+      "check": "9 incident RESOLVED automatically after the station came back",
+      "passed": true,
+      "detail": "RESOLVED / AUTO_RECOVERED"
+    },
+    {
+      "check": "9 recovery time measured (> heartbeat timeout of 6 s)",
+      "passed": true,
+      "detail": "9.274 s"
+    },
+    {
+      "check": "8-9 incident.created and incident.resolved published, schema-valid, once each",
+      "passed": true,
+      "detail": "['incident.created', 'incident.resolved']"
+    },
+    {
+      "check": "8 no session on the failed station is stuck in a pre-charging state after recovery",
+      "passed": true,
+      "detail": "['COMPLETED', 'COMPLETED']"
+    },
+    {
+      "check": "8-9 every pause caused by the outage was followed by a resume",
+      "passed": true,
+      "detail": "1 paused, 1 resumed"
+    },
+    {
+      "check": "10 no TELEMETRY_SILENT / CONSUMER_DLQ / RESERVATION_ORPHAN incident is open",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "check": "10 reconciliation run 1 completed with no repairs/failures",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "check": "10 reconciliation run 2 completed with no repairs/failures",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "check": "10 vehicle exposes gridpulse_vehicles_registered_total",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "10 station exposes gridpulse_chargers",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "10 metering exposes gridpulse_meter_readings_ingested_total",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "10 incident exposes gridpulse_incidents_total",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "7 metering counted the duplicate readings it discarded",
+      "passed": true,
+      "detail": "[60.0]"
+    }
+  ]
+}

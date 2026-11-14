@@ -40,7 +40,7 @@ Stages (same business architecture in each; only packaging differs):
 | Stage | How | When |
 |---|---|---|
 | Dev (default) | Infra in Compose; services in IDE; run only the subset you need | daily |
-| Full-stack Compose | add an `apps` profile (one Dockerfile per service, built from `target/*.jar`) | integration checkpoints, experiments, demo (task SH-09) |
+| Full-stack Compose | `apps` profile currently contains the four Person 2 services, built from `target/*.jar`; Person 1's services, gateway and Eureka remain to be added | integration checkpoints, experiments, demo (task SH-09; partial) |
 | Kubernetes (future) | each service is already a stateless 12-factor app with env-based config, health/readiness endpoints and graceful shutdown; Eureka would be replaced by Kubernetes DNS and the gateway by an Ingress. **Not built.** | out of scope |
 
 ## 2. Ports (fixed; do not reuse)
