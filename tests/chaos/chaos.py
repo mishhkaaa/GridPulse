@@ -485,14 +485,16 @@ def s_consumer_resume(ctx: Ctx, d: float) -> None:
     p.flush()
     seen_file = ctx.out_dir / "consumed.log"
 
-    def child():
-        return subprocess.Popen([sys.executable, __file__, "--child-consume", topic, group, str(seen_file), str(commit_every)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    c1 = child()
-    wait_for(lambda: seen_file.exists() and sum(1 for _ in seen_file.open()) > n_msgs * 0.3, 60, 0.2)
+    def child(pause_after: int = 0):
+        return subprocess.Popen([sys.executable, __file__, "--child-consume", topic, group, str(seen_file), str(commit_every), str(pause_after)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    c1 = child(1050)
+    wait_for(lambda: seen_file.exists() and sum(1 for _ in seen_file.open()) >= 1050, 60, 0.2)
     c1.kill()                                            # hard crash mid-stream: uncommitted work is lost with the process
     c1.wait()
     ctx.mark("consumer_crashed")
     seen_at_crash = sum(1 for _ in seen_file.open())
+    ctx.check("consumer crashed with part of the stream still unprocessed", 0 < seen_at_crash < n_msgs,
+              f"{seen_at_crash}/{n_msgs} processed before crash", against="kafka")
     c2 = child()
     ok = wait_for(lambda: len({l.split()[0] for l in seen_file.open()}) >= n_msgs, 90, 0.5)
     c2.kill()
@@ -550,7 +552,7 @@ SCENARIOS = {
 
 
 # ----------------------------------------------------------------------------- child process: isolated consumer used by consumer-resume
-def child_consume(topic: str, group: str, out: str, commit_every: int) -> None:
+def child_consume(topic: str, group: str, out: str, commit_every: int, pause_after: int = 0) -> None:
     from confluent_kafka import Consumer
     c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": group, "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([topic])
@@ -564,11 +566,14 @@ def child_consume(topic: str, group: str, out: str, commit_every: int) -> None:
             n += 1
             if n % commit_every == 0:
                 c.commit(asynchronous=False)                  # commit AFTER processing: at-least-once
+            if pause_after and n == pause_after:
+                while True:
+                    time.sleep(1)  # parent kills this process after observing a deterministic mid-stream point
 
 
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "--child-consume":
-        child_consume(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]))
+        child_consume(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6]) if len(sys.argv) > 6 else 0)
         return 0
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
