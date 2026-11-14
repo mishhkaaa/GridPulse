@@ -26,5 +26,26 @@ jobs:
       - name: Shell syntax
         run: for f in scripts/*.sh infrastructure/kafka/*.sh infrastructure/database/init/*.sh; do bash -n "$f"; done
 
-  # Per-service build jobs are added by each service owner together with the service's pom.xml
-  # (template: docs/development/testing-strategy.md section 6). They run only for paths they own.
+  person2-java:
+    name: Person 2 Java and Testcontainers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Verify services and messaging
+        run: ./mvnw -B -pl libs/gridpulse-test-support,libs/gridpulse-platform,services/vehicle-service,services/station-service,services/metering-service,services/incident-recovery-service -am verify
+
+  person2-python:
+    name: Simulator and recovery helpers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e 'simulator[dev]'
+      - run: python -m pytest -q simulator/tests tests/consistency/recovery/test_checks_offline.py tests/chaos/test_cleanup_synthetic.py tests/chaos/test_annotations.py tests/performance/soak tests/integration/test_smoke_pagination.py
