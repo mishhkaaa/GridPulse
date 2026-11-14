@@ -37,3 +37,6 @@ Owner: Person 2. Update after each working session. Never write "tests pass" unl
 - Added offline recovery-helper tests: `python -m pytest -q tests/consistency/recovery/test_checks_offline.py` -> 3 passed.
 - Added `scripts/kafka-reset-offsets.sh`: previews by default, protects service groups, and relies on Kafka's inactive-group enforcement. Verified the protected-group refusal and preview and execution for the isolated `chaos-reset-verification` group against `gridpulse.telemetry.raw.v1`.
 - The earlier board above is stale; see [CODEX-HANDOFF](CODEX-HANDOFF.md) for the implementation inventory and previously reported results. Real Person 1 services remain unavailable for integration verification.
+- `python scripts/validate-contracts.py` -> OK: 23 schemas/examples, 8 OpenAPI specs, 12 scenarios, 356 relative links.
+- `python tests/consistency/recovery/checks.py` against the local stack -> 5 PASS (2 Person 2, 3 stub), 0 FAIL, 1 PENDING (session transitions endpoint unavailable). These stub results do not verify Person 1's services.
+- Recorded ADRs 0016-0018 for JDBC/Flyway, event-time and restart grace, and the advisory-lock outbox relay.
