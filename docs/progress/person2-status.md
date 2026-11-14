@@ -6,26 +6,19 @@ Owner: Person 2. Update after each working session. Never write "tests pass" unl
 
 | Task | State | Notes / evidence |
 |---|---|---|
-| SH-01 review of architecture | not started | |
-| SH-02 baseline verification (Kafka/OTel part) | not started | |
-| P2-01 Vehicle Service | not started | |
-| P2-03 messaging library | not started | |
-| P2-02 Station Service | not started | |
-| P2-04 Station liveness | not started | |
-| P2-05 Metering ingest | not started | |
-| P2-06 Metering progress/API | not started | |
-| P2-07 Simulator core | not started | |
-| P2-08 Simulator physics/telemetry | not started | |
-| P2-09 Scenario library | not started | |
-| P2-10 Incident core | not started | |
-| P2-11 Reconciliation R1-R5 | not started | |
-| P2-12 DLQ replay + offset tooling | not started | |
-| P2-14 Kafka dashboard | not started | |
-| P2-15 Chaos tooling (Exp 5) | not started | |
-| P2-16 Recovery validation (Exp 6) | not started | |
-| P2-17 Soak runner (Exp 4) | not started | |
-| P2-18 Chaos dashboard | not started | |
-| SH-03..SH-12 (P2 shares) | not started | |
+| SH-01 / SH-02 | partial | Architecture reviewed; local P2 runtime works, Eureka enabled and tracing remain unverified. |
+| P2-01 Vehicle | implemented | Contract-level local tests; Person 1 integration pending. |
+| P2-02 / P2-04 Station and liveness | implemented | Startup grace added after restart experiment found false offline transitions. |
+| P2-03 messaging | implemented | Transactional outbox, idempotency, retries and DLQ. |
+| P2-05 / P2-06 Metering | implemented | Local tests; real Session integration pending. |
+| P2-07..09 Simulator | implemented | Seeded plans, physics, scenarios and metrics; performance experiments pending. |
+| P2-10 / P2-11 Incident and reconciliation | implemented | Owner API integration with real services pending. |
+| P2-12 replay and offset tooling | partial | DLQ replay and guarded offset reset implemented; real service replay remains pending. |
+| P2-14 / P2-18 dashboards | pending | Person 2 dashboards and Grafana verification remain. |
+| P2-15 Chaos tooling | partial | Several scenarios implemented; complete experiment suite remains pending. |
+| P2-16 recovery validation | partial | Offline tests and local checks exist; real integration pending. |
+| P2-17 soak runner | pending | Soak experiment not run. |
+| SH-03..SH-12 | partial | See handoff for remaining shared work and Person 1 ownership. |
 
 ## Log
 - 2026-11-13: Initialization session (Claude Code, on behalf of Person 2) produced the architecture, contracts, infrastructure skeleton and verified the compose stack locally. Nothing committed or pushed.
@@ -40,3 +33,5 @@ Owner: Person 2. Update after each working session. Never write "tests pass" unl
 - `python scripts/validate-contracts.py` -> OK: 23 schemas/examples, 8 OpenAPI specs, 12 scenarios, 356 relative links.
 - `python tests/consistency/recovery/checks.py` against the local stack -> 5 PASS (2 Person 2, 3 stub), 0 FAIL, 1 PENDING (session transitions endpoint unavailable). These stub results do not verify Person 1's services.
 - Recorded ADRs 0016-0018 for JDBC/Flyway, event-time and restart grace, and the advisory-lock outbox relay.
+
+- `python tests/chaos/chaos.py run station-kill --duration-sec 20 --confirm-destructive` -> 7 PASS, 0 FAIL, 0 PENDING against local Person 2 services and stubs; evidence [station-kill](evidence/20261114T041426Z-station-kill.json). The prior run found false offline transitions; the startup-grace fix passed this rerun.

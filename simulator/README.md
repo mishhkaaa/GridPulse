@@ -1,6 +1,6 @@
 # Simulator (Person 2)
 
-Standalone Python application (not one of the seven business services). It plays the role of the outside world: **vehicles, drivers, charger hardware and grid faults**. **Status: not implemented** - design below; tasks P2-07 .. P2-10 in [person2-plan](../docs/development/person2-plan.md).
+Standalone Python application (not one of the seven business services). It plays the role of the outside world: **vehicles, drivers, charger hardware and grid faults**. Implemented locally; integration with the real Grid and Session services remains pending.
 
 ## What it does and does not do
 - Does: register feeders (Grid API), stations/chargers (Station API) and vehicles (Vehicle API) through the **gateway**; request charging (`POST /sessions`); send station heartbeats; emulate charging physics and publish `meter.reading.recorded` to Kafka topic `gridpulse.telemetry.raw.v1` as "devices"; inject faults through the public fault APIs; cancel sessions on disconnect.
@@ -25,9 +25,9 @@ One seed -> independent `numpy.random.Generator` per component (arrivals, fleet,
 | Out | `<out>/summary.json` | [run-summary.schema.json](../docs/contracts/simulator/run-summary.schema.json) |
 | Out (Kafka) | `gridpulse.telemetry.raw.v1` | [meter.reading.recorded.v1](../docs/contracts/events/schemas/meter.reading.recorded.v1.schema.json) |
 
-CLI (planned): `python -m gridpulse_sim run scenarios/normal.json --out runs/2026-.. [--speed 120] [--seed 7]`, `... plan scenarios/x.json` (print/hash the plan, no network), `... validate scenarios/x.json`.
+CLI: `python -m gridpulse_sim run scenarios/normal.json --out runs/2026-.. [--speed 120] [--seed 7] [--metrics-port 9108]`, `... plan scenarios/x.json` (print/hash the plan, no network), `... validate scenarios/x.json`, and `... load --help`. Runs also write `topology.json`; the optional metrics endpoint serves `/metrics` during the run.
 
-## Scenarios (files to be created in `simulator/scenarios/` by P2-09)
+## Scenarios
 | # | Scenario | Key parameters |
 |---|---|---|
 | 1 | normal demand | `arrivals.profile=constant` |
@@ -39,5 +39,5 @@ CLI (planned): `python -m gridpulse_sim run scenarios/normal.json --out runs/202
 | 7 | high telemetry volume | `telemetry.loadMultiplier`, high `speed` |
 | 8 | recovery after service failure | scenario 1 plus an external chaos script restarting services (`tests/chaos`) |
 
-## Planned layout
-`simulator/gridpulse_sim/{cli.py, scenario.py (validation), plan.py (pure, seeded), clock.py, physics.py (charging curve), clients/{rest.py,kafka.py}, runner.py}`, `simulator/tests/` (pytest), `pyproject.toml`. Dependencies to be chosen at P2-07 and verified then (candidate: `httpx`, `confluent-kafka` or `kafka-python-ng`, `numpy`, `jsonschema`, `pytest`) - not pinned here on purpose.
+## Implementation layout
+`simulator/gridpulse_sim/` contains the CLI, scenario validation, plan, clock, physics, API, telemetry and runner modules. Dependencies are declared in `pyproject.toml`; tests live in `simulator/tests/`.
