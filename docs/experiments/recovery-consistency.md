@@ -45,3 +45,5 @@ Checker output JSON per case; logs filtered by correlationId for failures; `docs
 - **Replay DLQ:** `POST /api/v1/dlq/{topic}/replay {partition, fromOffset, maxRecords}`; verify `GET /replays/{id}`.
 - **Rebuild a read model / reprocess:** stop the consumer service, `scripts/kafka-reset-offsets.sh <group> <topic> earliest` (P2-12), start; safe because of idempotency; retention (7 d) bounds history.
 - **Manual reconciliation:** `POST /api/v1/reconciliation/runs {dryRun:true}` then without dry-run.
+
+Offset reset helper: `bash scripts/kafka-reset-offsets.sh GROUP TOPIC earliest` previews the reset; append `--execute` to apply it. The named group must be inactive (Kafka enforces this). Service groups are protected and require `--allow-service-group`; use an isolated `chaos-*` group for rehearsal. Resetting offsets replays retained records, so verify consumer idempotency first. RC-07 remains integration-dependent for Allocation.

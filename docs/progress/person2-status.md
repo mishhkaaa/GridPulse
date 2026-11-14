@@ -32,3 +32,8 @@ Owner: Person 2. Update after each working session. Never write "tests pass" unl
 
 ## Blockers / questions for Person 1
 - OD-00: please review ADR-0001..0015 and the Grid/Session/Allocation service docs, especially [05](../architecture/05-consistency-and-transactions.md).
+
+## 2026-11-14 continuation
+- Added offline recovery-helper tests: `python -m pytest -q tests/consistency/recovery/test_checks_offline.py` -> 3 passed.
+- Added `scripts/kafka-reset-offsets.sh`: previews by default, protects service groups, and relies on Kafka's inactive-group enforcement. Verified the protected-group refusal and preview and execution for the isolated `chaos-reset-verification` group against `gridpulse.telemetry.raw.v1`.
+- The earlier board above is stale; see [CODEX-HANDOFF](CODEX-HANDOFF.md) for the implementation inventory and previously reported results. Real Person 1 services remain unavailable for integration verification.
