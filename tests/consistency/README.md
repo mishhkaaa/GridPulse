@@ -1,3 +1,3 @@
-# tests/consistency
+﻿# Consistency and recovery checks
 
-**Status: not implemented.** Invariant checker library (P1-14) and recovery orchestration under `recovery/` (P2-16) for Experiments 5-6. Invariants: [05 §1](../../docs/architecture/05-consistency-and-transactions.md).
+`python -m pytest -q tests/consistency/recovery/test_checks_offline.py` tests pure recovery helpers without infrastructure. With the local stack running, `python tests/consistency/recovery/checks.py` runs available cross-service checks and labels them `p2`, `stub`, `real`, or `PENDING`. Stub results do not verify Person 1's implementation. The full invariant checker and integration-dependent cases remain pending; see [consistency architecture](../../docs/architecture/05-consistency-and-transactions.md) and [Person 2 status](../../docs/progress/person2-status.md).

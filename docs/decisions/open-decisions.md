@@ -22,3 +22,11 @@ Items that need a human decision or a fact that could not be verified during ini
 
 ## Resolved
 _None yet._
+
+## 2026-11-14 implementation evidence
+
+- OD-01: local JDK 25.0.2 builds with release 21; CI targets Java 21 but the drafted GitHub job has not run.
+- OD-02: the root Maven wrapper is committed and used for local builds; no global Maven installation is required.
+- OD-03: the four Person 2 services boot locally with Boot 4.0.9, Cloud 2025.1.4, Kafka and OpenTelemetry dependencies, with Eureka disabled. Gateway and enabled Eureka compatibility remain open for Person 1 integration; this does not close the whole decision.
+- OD-07: the simulator uses `confluent-kafka` locally on Windows; see its `pyproject.toml` and tests.
+- OD-13: the local `.env` uses Redis 6380 and PostgreSQL 5433 because other services occupy the defaults. This is a machine-specific configuration, not a change to the stack.
