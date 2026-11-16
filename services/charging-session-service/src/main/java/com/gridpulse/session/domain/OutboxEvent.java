@@ -1,0 +1,59 @@
+package com.gridpulse.session.domain;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = "outbox_events")
+public class OutboxEvent {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "event_id", nullable = false, unique = true)
+    private UUID eventId;
+
+    @Column(name = "topic", nullable = false)
+    private String topic;
+
+    @Column(name = "event_key", nullable = false)
+    private String eventKey;
+
+    @Column(name = "event_type", nullable = false)
+    private String eventType;
+
+    @Column(name = "payload", nullable = false, columnDefinition = "jsonb")
+    private String payload;
+
+    @Column(name = "headers", nullable = false, columnDefinition = "jsonb")
+    private String headers = "{}";
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
+
+    @Column(name = "published_at")
+    private Instant publishedAt;
+
+    protected OutboxEvent() {}
+
+    public OutboxEvent(UUID eventId, String topic, String eventKey, String eventType, String payload) {
+        this.eventId = eventId;
+        this.topic = topic;
+        this.eventKey = eventKey;
+        this.eventType = eventType;
+        this.payload = payload;
+        this.createdAt = Instant.now();
+    }
+
+    public void markPublished() { this.publishedAt = Instant.now(); }
+
+    public Long getId() { return id; }
+    public UUID getEventId() { return eventId; }
+    public String getTopic() { return topic; }
+    public String getEventKey() { return eventKey; }
+    public String getEventType() { return eventType; }
+    public String getPayload() { return payload; }
+    public Instant getPublishedAt() { return publishedAt; }
+}
