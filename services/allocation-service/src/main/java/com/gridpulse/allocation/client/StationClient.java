@@ -1,7 +1,6 @@
 package com.gridpulse.allocation.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import org.slf4j.Logger;
@@ -25,13 +24,11 @@ public class StationClient {
     private static final Logger log = LoggerFactory.getLogger(StationClient.class);
 
     private final RestTemplate restTemplate;
-    private final ObjectMapper objectMapper;
 
     @Value("${gridpulse.station.base-url:http://localhost:8082}")
     private String baseUrl;
 
-    public StationClient(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    public StationClient() {
         this.restTemplate = new RestTemplate();
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(300);

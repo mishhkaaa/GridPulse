@@ -1,10 +1,7 @@
 package com.gridpulse.grid.consumer;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gridpulse.grid.service.GridCapacityService;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,20 +26,10 @@ public class SessionEventConsumer {
 
     private final GridCapacityService gridService;
     private final ObjectMapper objectMapper;
-    private final Counter ignoredCounter;
-    private final Counter duplicateCounter;
 
-    public SessionEventConsumer(GridCapacityService gridService,
-                                 ObjectMapper objectMapper,
-                                 MeterRegistry meterRegistry) {
+    public SessionEventConsumer(GridCapacityService gridService, ObjectMapper objectMapper) {
         this.gridService = gridService;
         this.objectMapper = objectMapper;
-        this.ignoredCounter = Counter.builder("gridpulse_events_ignored_total")
-                .tag("reason", "stale").tag("consumer", "grid-capacity-service")
-                .register(meterRegistry);
-        this.duplicateCounter = Counter.builder("gridpulse_events_duplicate_total")
-                .tag("consumer", "grid-capacity-service")
-                .register(meterRegistry);
     }
 
     @KafkaListener(
@@ -55,7 +42,6 @@ public class SessionEventConsumer {
             var eventType = node.path("eventType").asText();
 
             if (!TERMINAL_EVENT_TYPES.contains(eventType)) {
-                // Not a terminal event we care about; ignore and ack
                 ack.acknowledge();
                 return;
             }
@@ -70,7 +56,6 @@ public class SessionEventConsumer {
 
         } catch (Exception e) {
             log.error("Error processing session event at offset {}: {}", record.offset(), e.getMessage(), e);
-            // Don't ack — will be retried by Spring Kafka retry mechanism
             throw new RuntimeException("Event processing failed", e);
         }
     }

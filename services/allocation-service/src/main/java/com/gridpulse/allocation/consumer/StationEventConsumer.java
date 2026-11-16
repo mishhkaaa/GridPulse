@@ -21,7 +21,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Maintains charger read model from station.*/charger.* events.
+ * Maintains charger read model from station and charger events.
  * Also triggers queue re-evaluation on station.online and charger.recovered.
  */
 @Component

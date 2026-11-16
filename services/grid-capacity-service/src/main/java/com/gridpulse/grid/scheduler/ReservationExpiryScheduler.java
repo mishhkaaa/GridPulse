@@ -1,6 +1,5 @@
 package com.gridpulse.grid.scheduler;
 
-import com.gridpulse.grid.domain.Feeder;
 import com.gridpulse.grid.domain.Reservation;
 import com.gridpulse.grid.event.GridEventPublisher;
 import com.gridpulse.grid.repository.FeederRepository;
