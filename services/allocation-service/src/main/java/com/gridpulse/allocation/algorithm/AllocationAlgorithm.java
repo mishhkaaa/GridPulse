@@ -98,8 +98,10 @@ public class AllocationAlgorithm {
         var minKw = minChargePowerKw.max(requiredKw.min(requestedKw)).setScale(3, RoundingMode.CEILING);
 
         // Step 5: select best charger (best-fit: smallest maxPower >= requestedKw)
+        // Must capture a final/effectively-final reference for the lambda
+        final var requestedKwForFilter = requestedKw;
         var bestCharger = filtered.stream()
-                .filter(c -> c.getMaxPowerKw().compareTo(requestedKw) >= 0)
+                .filter(c -> c.getMaxPowerKw().compareTo(requestedKwForFilter) >= 0)
                 .min(Comparator.comparing(ChargerProfile::getMaxPowerKw))
                 .orElseGet(() ->
                         // If no charger >= requestedKw, take the most powerful

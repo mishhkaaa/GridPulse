@@ -39,11 +39,11 @@ class AllocationAlgorithmTest {
     }
 
     // ----------------------------------------------------------------
-    // Happy path
+    // Happy path: 60% of 75 kWh = 45 kWh in 6 hours = 7.5 kW required < vehicle max 11 kW
     // ----------------------------------------------------------------
     @Test
     void happy_path_produces_feasible_proposal() {
-        var dep = now.plus(4, ChronoUnit.HOURS);  // 4 hours, need (0.6*75)/4 = 11.25 kW but vehicle cap is 11
+        var dep = now.plus(6, ChronoUnit.HOURS);  // 45 kWh / 6h = 7.5 kW required < 11 kW vehicle max
         var proposal = algo.compute(vehicle, dec("20"), dec("80"), dep, now, List.of(charger), null);
         assertThat(proposal.feasible()).isTrue();
         assertThat(proposal.requestedKw()).isGreaterThan(BigDecimal.ZERO);
@@ -155,7 +155,7 @@ class AllocationAlgorithmTest {
 
     @Test
     void preferred_station_filter_applied() {
-        var dep = now.plus(4, ChronoUnit.HOURS);
+        var dep = now.plus(8, ChronoUnit.HOURS);  // 45 kWh / 8h = 5.6 kW required < 11 kW
         var stationA = UUID.randomUUID();
         var stationB = UUID.randomUUID();
         var chargerA = chargerProfileWithStation(new BigDecimal("11.000"), "TYPE2", stationA);
@@ -169,7 +169,7 @@ class AllocationAlgorithmTest {
 
     @Test
     void preferred_station_with_no_available_chargers_falls_back_to_no_charger_available() {
-        var dep = now.plus(4, ChronoUnit.HOURS);
+        var dep = now.plus(8, ChronoUnit.HOURS);
         var stationA = UUID.randomUUID();
         var stationB = UUID.randomUUID();
         var chargerB = chargerProfileWithStation(new BigDecimal("11.000"), "TYPE2", stationB);
