@@ -1,0 +1,97 @@
+package com.gridpulse.grid.event;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gridpulse.grid.domain.OutboxEvent;
+import com.gridpulse.grid.domain.Reservation;
+import com.gridpulse.grid.repository.OutboxEventRepository;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Writes outbox events to the DB in the caller's transaction.
+ * The relay task picks them up and publishes to Kafka.
+ */
+@Component
+public class GridEventPublisher {
+
+    static final String TOPIC = "gridpulse.grid.events.v1";
+    static final String PRODUCER = "Grid Capacity Service";
+
+    private final OutboxEventRepository outboxRepo;
+    private final ObjectMapper objectMapper;
+
+    public GridEventPublisher(OutboxEventRepository outboxRepo, ObjectMapper objectMapper) {
+        this.outboxRepo = outboxRepo;
+        this.objectMapper = objectMapper;
+    }
+
+    public void publishCapacityChanged(UUID feederId, long feederVersion,
+                                       BigDecimal previousKw, BigDecimal newKw,
+                                       BigDecimal committedKw, BigDecimal availableKw,
+                                       String reason, boolean curtailmentApplied,
+                                       UUID correlationId) {
+        var payload = Map.of(
+                "feederId", feederId.toString(),
+                "feederVersion", feederVersion,
+                "previousCapacityKw", previousKw,
+                "newCapacityKw", newKw,
+                "committedKw", committedKw,
+                "availableKw", availableKw,
+                "reason", reason,
+                "curtailmentApplied", curtailmentApplied
+        );
+        writeOutbox("grid.capacity.changed", feederId.toString(), feederId, correlationId, null, payload);
+    }
+
+    public void publishReservationAdjusted(Reservation reservation, BigDecimal previousKw,
+                                            UUID correlationId) {
+        var payload = Map.of(
+                "reservationId", reservation.getReservationId().toString(),
+                "sessionId", reservation.getSessionId().toString(),
+                "feederId", reservation.getFeederId().toString(),
+                "previousGrantedKw", previousKw,
+                "newGrantedKw", reservation.getGrantedKw()
+        );
+        writeOutbox("grid.reservation.adjusted", reservation.getFeederId().toString(),
+                reservation.getFeederId(), correlationId, null, payload);
+    }
+
+    public void publishReservationReleased(Reservation reservation, UUID correlationId) {
+        var payload = Map.of(
+                "reservationId", reservation.getReservationId().toString(),
+                "sessionId", reservation.getSessionId().toString(),
+                "feederId", reservation.getFeederId().toString(),
+                "releasedKw", reservation.getGrantedKw(),
+                "reason", reservation.getReleaseReason()
+        );
+        writeOutbox("grid.reservation.released", reservation.getFeederId().toString(),
+                reservation.getFeederId(), correlationId, null, payload);
+    }
+
+    private void writeOutbox(String eventType, String key, UUID aggregateId,
+                              UUID correlationId, UUID causationId, Object payloadObj) {
+        try {
+            var eventId = UUID.randomUUID();
+            var envelope = Map.of(
+                    "eventId", eventId.toString(),
+                    "eventType", eventType,
+                    "schemaVersion", 1,
+                    "occurredAt", Instant.now().toString(),
+                    "producer", PRODUCER,
+                    "aggregateType", "Feeder",
+                    "aggregateId", aggregateId.toString(),
+                    "correlationId", correlationId != null ? correlationId.toString() : UUID.randomUUID().toString(),
+                    "causationId", causationId != null ? (Object) causationId.toString() : null,
+                    "payload", payloadObj
+            );
+            var json = objectMapper.writeValueAsString(envelope);
+            outboxRepo.save(new OutboxEvent(eventId, TOPIC, key, eventType, json));
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to write outbox event: " + eventType, e);
+        }
+    }
+}
