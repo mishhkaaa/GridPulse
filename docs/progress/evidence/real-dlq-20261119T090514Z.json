@@ -1,0 +1,109 @@
+{
+  "passed": true,
+  "topic": "gridpulse.grid.events.v1",
+  "marker": "POISON-eebb78c47cea4709af3e67e2a3cb9413",
+  "dlqRecord": [
+    {
+      "headers": {
+        "x-dlq-reason": "NON_RETRYABLE: unparseable event: Unrecognized token 'this': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); byte offset: #UNKNOWN]",
+        "x-dlq-exception": "org.springframework.kafka.listener.ListenerExecutionFailedException: Listener method 'public void com.gridpulse.incident.IncidentConsumers.on(org.apache.kafka.clients.consumer.ConsumerRecord<java.lang.String, java.lang.String>)' threw exception",
+        "x-original-topic": "gridpulse.grid.events.v1",
+        "x-original-partition": "1",
+        "x-original-offset": "40"
+      },
+      "value": "this is not json POISON-eebb78c47cea4709af3e67e2a3cb9413"
+    }
+  ],
+  "checks": [
+    {
+      "check": "consumer lag is 0 before the test",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "poison record reached the .dlq topic",
+      "status": "PASS",
+      "detail": "3 copies"
+    },
+    {
+      "check": "allocation-service dead-lettered its copy",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "allocation-service: DLQ header x-dlq-reason present",
+      "status": "PASS",
+      "detail": "PROCESSING_FAILED"
+    },
+    {
+      "check": "allocation-service: DLQ header x-dlq-exception present",
+      "status": "PASS",
+      "detail": "org.springframework.kafka.listener.ListenerExecutionFailedException: Listener method 'public void co"
+    },
+    {
+      "check": "allocation-service: DLQ header x-original-topic present",
+      "status": "PASS",
+      "detail": "gridpulse.grid.events.v1"
+    },
+    {
+      "check": "allocation-service: DLQ header x-original-partition present",
+      "status": "PASS",
+      "detail": "1"
+    },
+    {
+      "check": "allocation-service: DLQ header x-original-offset present",
+      "status": "PASS",
+      "detail": "40"
+    },
+    {
+      "check": "allocation-service: x-original-topic is the source topic",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "charging-session-service dead-lettered its copy",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "charging-session-service: DLQ header x-dlq-reason present",
+      "status": "PASS",
+      "detail": "PROCESSING_FAILED"
+    },
+    {
+      "check": "charging-session-service: DLQ header x-dlq-exception present",
+      "status": "PASS",
+      "detail": "org.springframework.kafka.listener.ListenerExecutionFailedException: Listener method 'public void co"
+    },
+    {
+      "check": "charging-session-service: DLQ header x-original-topic present",
+      "status": "PASS",
+      "detail": "gridpulse.grid.events.v1"
+    },
+    {
+      "check": "charging-session-service: DLQ header x-original-partition present",
+      "status": "PASS",
+      "detail": "1"
+    },
+    {
+      "check": "charging-session-service: DLQ header x-original-offset present",
+      "status": "PASS",
+      "detail": "40"
+    },
+    {
+      "check": "charging-session-service: x-original-topic is the source topic",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "consumer groups of both P1 services return to lag 0 (partition not blocked)",
+      "status": "PASS",
+      "detail": "lags={'allocation-service': 0, 'charging-session-service': 0}"
+    },
+    {
+      "check": "a valid event published after the poison one is consumed (lag 0)",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}
