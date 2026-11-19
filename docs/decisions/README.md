@@ -24,5 +24,6 @@ An ADR records one significant, hard-to-reverse decision: **context, decision, a
 | [0013](0013-topics-per-aggregate-stream.md) | One Kafka topic per aggregate stream, JSON without a schema registry |
 | [0014](0014-curtailment-inside-grid-transaction.md) | Capacity curtailment executes inside the Grid transaction |
 | [0015](0015-static-prometheus-direct-otlp.md) | Static Prometheus scrape config and direct OTLP export (no OTel Collector) |
+| [0019](0019-align-person1-services-to-boot4-keep-jpa.md) | Align Person 1's services to Boot 4.0.9 and keep JPA |
 
 Human decisions still open: [open-decisions.md](open-decisions.md).

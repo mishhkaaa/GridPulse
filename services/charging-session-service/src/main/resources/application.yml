@@ -66,6 +66,7 @@ management:
 
 eureka:
   client:
+    enabled: ${EUREKA_ENABLED:false}   # no Eureka server exists yet (SH-04); services are addressed by URL
     service-url:
       defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka/
     registry-fetch-interval-seconds: 10

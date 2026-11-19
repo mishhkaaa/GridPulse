@@ -31,7 +31,8 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       retries: 2147483647
       properties:
-        delivery.timeout.ms: 30000
+        request.timeout.ms: 15000
+        delivery.timeout.ms: 60000
         max.in.flight.requests.per.connection: 5
     consumer:
       group-id: grid-capacity-service
@@ -72,6 +73,7 @@ management:
 
 eureka:
   client:
+    enabled: ${EUREKA_ENABLED:false}   # no Eureka server exists yet (SH-04); services are addressed by URL
     service-url:
       defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka/
     registry-fetch-interval-seconds: 10

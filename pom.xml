@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Aggregator ONLY (build convenience: `mvn -pl services/vehicle-service -am verify`).
      It is not a parent: every module declares spring-boot-starter-parent itself and stays independently buildable
-     once libs are installed (ADR-0001, ADR-0012). Person 1 appends their modules below. -->
+     once libs are installed (ADR-0001, ADR-0012). All seven business services are modules here (Person 1's three were added in integration sprint 1, ADR-0019). -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
@@ -18,5 +18,8 @@
     <module>services/station-service</module>
     <module>services/metering-service</module>
     <module>services/incident-recovery-service</module>
+    <module>services/grid-capacity-service</module>
+    <module>services/allocation-service</module>
+    <module>services/charging-session-service</module>
   </modules>
 </project>

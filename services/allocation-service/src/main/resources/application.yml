@@ -66,6 +66,7 @@ management:
 
 eureka:
   client:
+    enabled: ${EUREKA_ENABLED:false}   # no Eureka server exists yet (SH-04); services are addressed by URL
     service-url:
       defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka/
     registry-fetch-interval-seconds: 10
@@ -100,6 +101,8 @@ resilience4j:
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 3
+        ignore-exceptions:
+          - com.gridpulse.allocation.client.StationClient$ChargerConflictException   # a 409 is a business answer, not an outage
   retry:
     instances:
       grid-service:
@@ -110,6 +113,8 @@ resilience4j:
         max-attempts: 2
         wait-duration: 100ms
         exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          - com.gridpulse.allocation.client.StationClient$ChargerConflictException
 
 logging:
   pattern:
