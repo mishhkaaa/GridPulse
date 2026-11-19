@@ -268,3 +268,40 @@ def test_prometheus_exposition_reflects_live_counters(rig):
     assert "gridpulse_sim_http_errors_total 1" in text
     assert "gridpulse_sim_telemetry_readings_total 1" in text and "gridpulse_sim_sessions_requested_total 1" in text
     assert "gridpulse_sim_active_sessions 1" in text
+
+
+def test_scheduled_departure_of_a_session_the_service_already_completed_is_skipped(rig):
+    runner, api, prod, _ = rig()
+    s = start_charging(runner, api)
+    api.sessions[s.session_id]["status"] = "COMPLETED"   # decided by the services
+    runner.poll_tick()
+    assert runner._moot(Action(7000.0, "depart", "arrival:0", {})) is True
+    assert runner._moot(Action(7000.0, "disconnect", "arrival:0", {})) is True
+    assert runner._moot(Action(7000.0, "fault_charger", "arrival:0", {})) is False   # other actions are never skipped
+    assert runner._moot(Action(7000.0, "depart", "arrival:99", {})) is False         # unknown entity: not moot
+
+
+def test_waiting_for_a_departure_is_interrupted_when_the_service_ends_the_session(rig):
+    runner, api, prod, ft = rig()
+    s = start_charging(runner, api)
+    runner.clock.restart()
+    calls = {"n": 0}
+    real_sleep = runner.clock._sleep
+
+    def sleep_and_complete(sec):          # the service completes the session while the simulator is waiting
+        calls["n"] += 1
+        if calls["n"] == 3:
+            api.sessions[s.session_id]["status"] = "COMPLETED"
+            runner.poll_tick()
+        real_sleep(sec)
+    runner.clock._sleep = sleep_and_complete
+    waited = runner._wait_for(Action(7200.0, "depart", "arrival:0", {}), slice_wall=0.5)
+    assert waited is False                 # skipped, did not sleep the full 120 simulated minutes
+    assert ft.t < 30                       # fake clock advanced a few slices only (7200 sim s at speed 60 would be 120 s)
+
+
+def test_waiting_for_a_normal_action_reaches_its_time(rig):
+    runner, api, prod, ft = rig()
+    runner.clock.restart()
+    assert runner._wait_for(Action(600.0, "request_session", "arrival:5", {})) is True
+    assert runner.clock.sim_now() >= 600.0

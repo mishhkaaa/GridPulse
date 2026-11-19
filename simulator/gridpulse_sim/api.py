@@ -51,7 +51,7 @@ class Result:
 
 
 class Api:
-    def __init__(self, urls: dict[str, str], metrics: Metrics | None = None, timeout_s: float = 5.0, client: httpx.Client | None = None):
+    def __init__(self, urls: dict[str, str], metrics: Metrics | None = None, timeout_s: float = 30.0, client: httpx.Client | None = None):
         """urls: service name (vehicle|station|grid|session) -> base URL."""
         self.urls = urls
         self.metrics = metrics or Metrics()
