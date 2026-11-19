@@ -53,8 +53,9 @@ public class GridEventPublisher {
                 "reservationId", reservation.getReservationId().toString(),
                 "sessionId", reservation.getSessionId().toString(),
                 "feederId", reservation.getFeederId().toString(),
-                "previousGrantedKw", previousKw,
-                "newGrantedKw", reservation.getGrantedKw()
+                "previousKw", previousKw,
+                "newKw", reservation.getGrantedKw(),
+                "reason", "CAPACITY_CURTAILMENT"   // contract: grid.reservation.adjusted.v1 requires previousKw/newKw/reason
         );
         writeOutbox("grid.reservation.adjusted", reservation.getFeederId().toString(),
                 reservation.getFeederId(), correlationId, null, payload);
@@ -76,18 +77,18 @@ public class GridEventPublisher {
                               UUID correlationId, UUID causationId, Object payloadObj) {
         try {
             var eventId = UUID.randomUUID();
-            var envelope = Map.of(
-                    "eventId", eventId.toString(),
-                    "eventType", eventType,
-                    "schemaVersion", 1,
-                    "occurredAt", Instant.now().toString(),
-                    "producer", PRODUCER,
-                    "aggregateType", "Feeder",
-                    "aggregateId", aggregateId.toString(),
-                    "correlationId", correlationId != null ? correlationId.toString() : UUID.randomUUID().toString(),
-                    "causationId", causationId != null ? (Object) causationId.toString() : null,
-                    "payload", payloadObj
-            );
+            // LinkedHashMap, not Map.of: causationId is legitimately null and Map.of rejects null values (every outbox write used to throw NPE).
+            var envelope = new java.util.LinkedHashMap<String, Object>();
+            envelope.put("eventId", eventId.toString());
+            envelope.put("eventType", eventType);
+            envelope.put("schemaVersion", 1);
+            envelope.put("occurredAt", Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString());
+            envelope.put("producer", PRODUCER);
+            envelope.put("aggregateType", "Feeder");
+            envelope.put("aggregateId", aggregateId.toString());
+            envelope.put("correlationId", correlationId != null ? correlationId.toString() : UUID.randomUUID().toString());
+            envelope.put("causationId", causationId != null ? causationId.toString() : null);
+            envelope.put("payload", payloadObj);
             var json = objectMapper.writeValueAsString(envelope);
             outboxRepo.save(new OutboxEvent(eventId, TOPIC, key, eventType, json));
         } catch (Exception e) {

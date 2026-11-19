@@ -19,6 +19,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
 
     Optional<Reservation> findByRequestId(UUID requestId);
 
+    /** Feeder id only (no entity load): lets callers take the feeder lock BEFORE they read the reservation's state. */
+    @Query("SELECT r.feederId FROM Reservation r WHERE r.reservationId = :id")
+    Optional<UUID> findFeederIdById(@Param("id") UUID id);
+
     @Query("SELECT r FROM Reservation r WHERE r.sessionId = :sessionId AND r.status IN ('HELD','CONFIRMED')")
     Optional<Reservation> findActiveBySessionId(@Param("sessionId") UUID sessionId);
 
