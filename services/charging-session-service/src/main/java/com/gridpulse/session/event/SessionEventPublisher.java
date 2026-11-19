@@ -43,66 +43,92 @@ public class SessionEventPublisher {
         write("charging.requested", session.getSessionId(), correlationId, null, payload);
     }
 
+    private static String id(java.util.UUID u) { return u != null ? u.toString() : null; }
+
+    /** Fields shared by the terminal events (completed/failed/cancelled): nullable references per the contract. */
+    private LinkedHashMap<String, Object> terminalBase(ChargingSession s) {
+        var m = new LinkedHashMap<String, Object>();
+        m.put("sessionId", s.getSessionId().toString());
+        m.put("vehicleId", s.getVehicleId().toString());
+        m.put("stationId", id(s.getStationId()));
+        m.put("chargerId", id(s.getChargerId()));
+        m.put("feederId", id(s.getFeederId()));
+        m.put("reservationId", id(s.getReservationId()));
+        return m;
+    }
+
+    private static String ts(Instant i) { return (i != null ? i : Instant.now()).toString(); }
+
+    // Contract: docs/contracts/events/schemas/charging.*.v1.schema.json (additionalProperties=false: no extra fields).
     public void publishChargingStarted(ChargingSession session, UUID correlationId, UUID causationId) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("sessionId", session.getSessionId().toString());
         payload.put("vehicleId", session.getVehicleId().toString());
-        payload.put("stationId", session.getStationId() != null ? session.getStationId().toString() : null);
-        payload.put("chargerId", session.getChargerId() != null ? session.getChargerId().toString() : null);
-        payload.put("feederId", session.getFeederId() != null ? session.getFeederId().toString() : null);
-        payload.put("reservationId", session.getReservationId() != null ? session.getReservationId().toString() : null);
+        payload.put("stationId", id(session.getStationId()));
+        payload.put("chargerId", id(session.getChargerId()));
+        payload.put("feederId", id(session.getFeederId()));
+        payload.put("reservationId", id(session.getReservationId()));
         payload.put("allocatedPowerKw", session.getAllocatedPowerKw());
-        payload.put("startedAt", session.getStartedAt() != null ? session.getStartedAt().toString() : Instant.now().toString());
+        payload.put("energyRequestedKwh", session.getEnergyRequestedKwh());   // required: Metering needs it to know the charging target
+        payload.put("startedAt", ts(session.getStartedAt()));
         write("charging.started", session.getSessionId(), correlationId, causationId, payload);
     }
 
+    private static final java.util.Set<String> PAUSE_REASONS = java.util.Set.of("STATION_OFFLINE", "CHARGER_FAULTED", "VEHICLE_REQUEST");
+
     public void publishChargingPaused(ChargingSession session, String reason, UUID correlationId, UUID causationId) {
-        var payload = Map.of(
-                "sessionId", session.getSessionId().toString(),
-                "reason", reason != null ? reason : "UNKNOWN",
-                "pausedAt", Instant.now().toString()
-        );
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("sessionId", session.getSessionId().toString());
+        payload.put("reason", PAUSE_REASONS.contains(reason) ? reason : "VEHICLE_REQUEST");
+        payload.put("pausedAt", Instant.now().toString());
+        payload.put("reservationRetained", session.getReservationId() != null);
         write("charging.paused", session.getSessionId(), correlationId, causationId, payload);
     }
 
     public void publishChargingResumed(ChargingSession session, UUID correlationId, UUID causationId) {
-        var payload = Map.of(
-                "sessionId", session.getSessionId().toString(),
-                "resumedAt", Instant.now().toString()
-        );
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("sessionId", session.getSessionId().toString());
+        payload.put("allocatedPowerKw", session.getAllocatedPowerKw());
+        payload.put("resumedAt", Instant.now().toString());
         write("charging.resumed", session.getSessionId(), correlationId, causationId, payload);
     }
 
     public void publishChargingCompleted(ChargingSession session, UUID correlationId, UUID causationId) {
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("sessionId", session.getSessionId().toString());
-        payload.put("vehicleId", session.getVehicleId().toString());
-        payload.put("reservationId", session.getReservationId() != null ? session.getReservationId().toString() : null);
+        var payload = terminalBase(session);
         payload.put("deliveredEnergyKwh", session.getDeliveredEnergyKwh());
         payload.put("finalSocPercent", session.getCurrentSocPercent());
-        payload.put("endedAt", session.getEndedAt() != null ? session.getEndedAt().toString() : Instant.now().toString());
+        payload.put("completedAt", ts(session.getEndedAt()));
         write("charging.completed", session.getSessionId(), correlationId, causationId, payload);
     }
 
-    public void publishChargingFailed(ChargingSession session, String reason, UUID correlationId, UUID causationId) {
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("sessionId", session.getSessionId().toString());
-        payload.put("vehicleId", session.getVehicleId().toString());
-        payload.put("reservationId", session.getReservationId() != null ? session.getReservationId().toString() : null);
-        payload.put("reason", reason != null ? reason : "UNKNOWN");
-        payload.put("deliveredEnergyKwh", session.getDeliveredEnergyKwh());
-        payload.put("endedAt", session.getEndedAt() != null ? session.getEndedAt().toString() : Instant.now().toString());
+    /**
+     * Maps internal failure causes onto the APPROVED reason enum. DEADLINE_INFEASIBLE and other final allocation rejections have no enum value
+     * of their own in contract v1, so they are reported as ALLOCATION_ATTEMPTS_EXHAUSTED (docs/progress/integration-sprint-1.md, contract proposal CP-1).
+     */
+    static String failureReason(String internal) {
+        if (internal == null) return "INTERNAL";
+        return switch (internal) {
+            case "DEADLINE_PASSED", "DEPARTURE_PASSED" -> "DEADLINE_PASSED";
+            case "PAUSE_TIMEOUT", "STATION_FAILURE", "INTERNAL" -> internal;
+            default -> "ALLOCATION_ATTEMPTS_EXHAUSTED";
+        };
+    }
+
+    private static final java.util.Set<String> CANCEL_REASONS = java.util.Set.of("USER_CANCELLED", "VEHICLE_DISCONNECTED", "OPERATOR", "RECONCILIATION");
+
+    public void publishChargingFailed(ChargingSession session, String reason, String previousStatus, UUID correlationId, UUID causationId) {
+        var payload = terminalBase(session);
+        payload.put("reason", failureReason(reason));
+        payload.put("previousStatus", previousStatus);
+        payload.put("failedAt", ts(session.getEndedAt()));
         write("charging.failed", session.getSessionId(), correlationId, causationId, payload);
     }
 
-    public void publishChargingCancelled(ChargingSession session, String reason, UUID correlationId, UUID causationId) {
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("sessionId", session.getSessionId().toString());
-        payload.put("vehicleId", session.getVehicleId().toString());
-        payload.put("reservationId", session.getReservationId() != null ? session.getReservationId().toString() : null);
-        payload.put("reason", reason != null ? reason : "USER_CANCELLED");
-        payload.put("deliveredEnergyKwh", session.getDeliveredEnergyKwh());
-        payload.put("endedAt", session.getEndedAt() != null ? session.getEndedAt().toString() : Instant.now().toString());
+    public void publishChargingCancelled(ChargingSession session, String reason, String previousStatus, UUID correlationId, UUID causationId) {
+        var payload = terminalBase(session);
+        payload.put("reason", CANCEL_REASONS.contains(reason) ? reason : "USER_CANCELLED");
+        payload.put("previousStatus", previousStatus);
+        payload.put("cancelledAt", ts(session.getEndedAt()));
         write("charging.cancelled", session.getSessionId(), correlationId, causationId, payload);
     }
 
@@ -113,7 +139,7 @@ public class SessionEventPublisher {
             envelope.put("eventId", eventId.toString());
             envelope.put("eventType", eventType);
             envelope.put("schemaVersion", 1);
-            envelope.put("occurredAt", Instant.now().toString());
+            envelope.put("occurredAt", Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString());
             envelope.put("producer", PRODUCER);
             envelope.put("aggregateType", "Session");
             envelope.put("aggregateId", sessionId.toString());

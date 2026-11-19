@@ -96,7 +96,13 @@ public class SessionService {
 
         var session = ChargingSession.create(UUID.randomUUID(), req.vehicleId(),
                 req.stationId(), req.initialSocPercent(), req.targetSocPercent(), req.departureAt());
-        sessionRepo.save(session);
+        try {
+            // saveAndFlush: the one_open_session_per_vehicle unique index (INV-6) fires at flush. Two concurrent requests both pass the
+            // check above; the loser must become the documented 409, not an escaped constraint error / HTTP 500.
+            sessionRepo.saveAndFlush(session);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw SessionException.conflict("Vehicle " + req.vehicleId() + " already has an open session");
+        }
 
         var t = new SessionTransition(session.getSessionId(), null, SessionStatus.REQUESTED,
                 "POST /sessions", null, null, Instant.now());
@@ -150,9 +156,10 @@ public class SessionService {
                     SessionStatus.CANCELLED, SessionStatus.TransitionTrigger.API_CANCEL);
         }
 
+        var previousStatus = session.getStatus().name();
         applyTransition(session, SessionStatus.CANCELLED, SessionStatus.TransitionTrigger.API_CANCEL, reason, null);
         var correlationId = UUID.randomUUID();
-        eventPublisher.publishChargingCancelled(session, reason, correlationId, null);
+        eventPublisher.publishChargingCancelled(session, reason, previousStatus, correlationId, null);
         return sessionRepo.save(session);
     }
 
@@ -205,6 +212,16 @@ public class SessionService {
                                          BigDecimal grantedKw, BigDecimal energyKwh,
                                          Instant reservationExpiresAt,
                                          UUID correlationId, UUID causationId) {
+        handleAllocationCreated(eventId, sessionId, attempt, null, chargerId, feederId, reservationId, grantedKw, energyKwh,
+                reservationExpiresAt, correlationId, causationId);
+    }
+
+    @Transactional
+    public void handleAllocationCreated(UUID eventId, UUID sessionId, int attempt, UUID stationId,
+                                         UUID chargerId, UUID feederId, UUID reservationId,
+                                         BigDecimal grantedKw, BigDecimal energyKwh,
+                                         Instant reservationExpiresAt,
+                                         UUID correlationId, UUID causationId) {
         if (!dedup(eventId)) return;
 
         var session = sessionRepo.findByIdForUpdate(sessionId).orElse(null);
@@ -226,7 +243,7 @@ public class SessionService {
             return;
         }
 
-        session.applyAllocation(chargerId, feederId, reservationId, grantedKw, energyKwh);
+        session.applyAllocation(stationId, chargerId, feederId, reservationId, grantedKw, energyKwh);
         applyTransition(session, SessionStatus.RESERVED,
                 SessionStatus.TransitionTrigger.ALLOCATION_CREATED, null, causationId);
         sessionRepo.save(session);
@@ -254,10 +271,11 @@ public class SessionService {
                 : SessionStatus.TransitionTrigger.ALLOCATION_REJECTED_FINAL;
         var to = retryable ? SessionStatus.WAITING : SessionStatus.FAILED;
 
+        var previousStatus = session.getStatus().name();
         applyTransition(session, to, trigger, reason, causationId);
 
         if (!retryable) {
-            eventPublisher.publishChargingFailed(session, reason, correlationId, causationId);
+            eventPublisher.publishChargingFailed(session, reason, previousStatus, correlationId, causationId);
         }
         sessionRepo.save(session);
     }
@@ -460,9 +478,10 @@ public class SessionService {
         var secondsPaused = java.time.Duration.between(pausedAt, now).toSeconds();
 
         if (secondsPaused >= pauseTimeoutSec) {
+            var previousStatus = session.getStatus().name();
             applyTransition(session, SessionStatus.FAILED,
                     SessionStatus.TransitionTrigger.PAUSE_TIMEOUT, "PAUSE_TIMEOUT", null);
-            eventPublisher.publishChargingFailed(session, "PAUSE_TIMEOUT", UUID.randomUUID(), null);
+            eventPublisher.publishChargingFailed(session, "PAUSE_TIMEOUT", previousStatus, UUID.randomUUID(), null);
             sessionRepo.save(session);
         } else if (secondsPaused >= pauseGraceSec) {
             applyTransition(session, SessionStatus.WAITING,
@@ -477,9 +496,10 @@ public class SessionService {
         var session = sessionRepo.findByIdForUpdate(sessionId).orElse(null);
         if (session == null || session.getStatus().isTerminal()) return;
         if (session.getDepartureAt().isBefore(Instant.now())) {
+            var previousStatus = session.getStatus().name();
             applyTransition(session, SessionStatus.FAILED,
                     SessionStatus.TransitionTrigger.DEPARTURE_PASSED, "DEPARTURE_PASSED", null);
-            eventPublisher.publishChargingFailed(session, "DEPARTURE_PASSED", UUID.randomUUID(), null);
+            eventPublisher.publishChargingFailed(session, "DEPARTURE_PASSED", previousStatus, UUID.randomUUID(), null);
             sessionRepo.save(session);
         }
     }

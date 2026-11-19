@@ -43,6 +43,10 @@ class SessionIntegrationTest {
         r.add("spring.datasource.username", postgres::getUsername);
         r.add("spring.datasource.password", postgres::getPassword);
         r.add("spring.kafka.bootstrap-servers", () -> "localhost:9092");
+        // The INV-6 race test uses 20 concurrent callers; with the production pool (1 s acquisition timeout) surplus callers are shed with a
+        // connection error, which would hide the invariant this test exists to check.
+        r.add("spring.datasource.hikari.maximum-pool-size", () -> "40");
+        r.add("spring.datasource.hikari.connection-timeout", () -> "30000");
         r.add("eureka.client.enabled", () -> "false");
         r.add("spring.kafka.listener.missing-topics-fatal", () -> "false");
         r.add("gridpulse.grid.base-url", () -> "http://localhost:19999"); // unreachable intentionally

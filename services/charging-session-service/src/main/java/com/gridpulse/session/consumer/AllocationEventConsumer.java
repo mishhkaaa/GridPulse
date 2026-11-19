@@ -46,6 +46,7 @@ public class AllocationEventConsumer {
                             UUID.fromString(payload.path("sessionId").asText()),
                             payload.path("attempt") != null
                                     ? payload.path("attempt").asInt(1) : 1,
+                            UUID.fromString(payload.path("stationId").asText()),
                             UUID.fromString(payload.path("chargerId").asText()),
                             UUID.fromString(payload.path("feederId").asText()),
                             UUID.fromString(payload.path("reservationId").asText()),

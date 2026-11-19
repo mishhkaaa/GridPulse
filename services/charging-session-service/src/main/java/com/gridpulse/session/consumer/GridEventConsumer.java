@@ -47,12 +47,13 @@ public class GridEventConsumer {
                             payload.path("reason").asText(),
                             correlationId, causationId);
                 }
+                // contract: grid.reservation.adjusted.v1 payload = {reservationId, sessionId, feederId, previousKw, newKw, reason}
                 case "grid.reservation.adjusted" -> {
                     sessionService.handleReservationAdjusted(
                             eventId,
                             UUID.fromString(payload.path("reservationId").asText()),
                             UUID.fromString(payload.path("sessionId").asText()),
-                            new BigDecimal(payload.path("newGrantedKw").asText()),
+                            new BigDecimal(payload.path("newKw").asText()),
                             correlationId);
                 }
                 default -> { /* grid.capacity.changed not relevant to Session */ }
