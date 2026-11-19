@@ -58,7 +58,7 @@ public class GridEventPublisher {
                 "reason", "CAPACITY_CURTAILMENT"   // contract: grid.reservation.adjusted.v1 requires previousKw/newKw/reason
         );
         writeOutbox("grid.reservation.adjusted", reservation.getFeederId().toString(),
-                reservation.getFeederId(), correlationId, null, payload);
+                reservation.getFeederId(), reservation.getSessionId(), null, payload);   // session id = workflow correlation id
     }
 
     public void publishReservationReleased(Reservation reservation, UUID correlationId) {
@@ -70,7 +70,7 @@ public class GridEventPublisher {
                 "reason", reservation.getReleaseReason()
         );
         writeOutbox("grid.reservation.released", reservation.getFeederId().toString(),
-                reservation.getFeederId(), correlationId, null, payload);
+                reservation.getFeederId(), reservation.getSessionId(), null, payload);   // session id = workflow correlation id
     }
 
     private void writeOutbox(String eventType, String key, UUID aggregateId,

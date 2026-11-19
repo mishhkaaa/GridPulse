@@ -287,7 +287,7 @@ public class AllocationService {
                 chargerRepo.findById(chargerId).map(c -> c.getStationId()).orElse(UUID.randomUUID()),
                 chargerId, proposal.feederId(), reservation.reservationId(),
                 reservation.grantedKw(), proposal.energyRequestedKwh(),
-                reservation.expiresAt(), correlationId, causationId);
+                reservation.expiresAt(), correlationId, causationId, req.getAttempt());
 
         allocationCreatedCounter.increment();
         log.info("Allocation created: session={} allocationId={} charger={} feeder={} granted={}kW",

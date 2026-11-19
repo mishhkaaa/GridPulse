@@ -143,7 +143,8 @@ public class SessionEventPublisher {
             envelope.put("producer", PRODUCER);
             envelope.put("aggregateType", "Session");
             envelope.put("aggregateId", sessionId.toString());
-            envelope.put("correlationId", correlationId != null ? correlationId.toString() : UUID.randomUUID().toString());
+            // The session id is the workflow correlation id: one stable id for charging.requested -> allocation -> charging -> release (docs/contracts/event-catalog.md envelope)
+            envelope.put("correlationId", sessionId.toString());
             envelope.put("causationId", causationId != null ? causationId.toString() : null);
             envelope.put("payload", payloadObj);
             var json = objectMapper.writeValueAsString(envelope);

@@ -78,6 +78,8 @@ def read_topic(topic: str, since_iso: str) -> list[dict]:
         try:
             ev = json.loads(m.value())
         except ValueError:
+            if b"POISON-" in (m.value() or b""):
+                continue   # deliberate fixture injected by tests/integration/real_dlq.py (any other unparseable record still fails the run)
             out.append({"_unparseable": m.value()[:120].decode("utf-8", "replace"), "_topic": topic})
             continue
         ev["_topic"], ev["_headers"] = topic, {k: (v.decode() if v else None) for k, v in (m.headers() or [])}
@@ -214,7 +216,8 @@ def main() -> int:
     check("12", "every event carries a correlationId (UUID)", all(isinstance(e.get("correlationId"), str) and len(e["correlationId"]) == 36 for e in events if "_unparseable" not in e), "")
     for sid in ids["sessions"][:2]:
         corr = {e["correlationId"] for e in events if e.get("payload", {}).get("sessionId") == sid and e["eventType"].startswith(("charging.", "allocation.", "grid.reservation"))}
-        print(f"   info: session {sid[:8]} events carry {len(corr)} distinct correlationId value(s)")
+        n_ev = sum(1 for e in events if e.get("payload", {}).get("sessionId") == sid and e["eventType"].startswith(("charging.", "allocation.", "grid.reservation")))
+        check("12", f"session {sid[:8]}: all {n_ev} charging/allocation/grid events share ONE stable workflow correlationId (== sessionId)", corr == {sid}, f"distinct={sorted(c[:8] for c in corr)}")
 
     # ---- outbox / dead letters / consumer health
     unpub = {db: psql(db, "select count(*) from outbox_events where published_at is null") for db in ("vehicle_db", "station_db", "grid_db", "allocation_db", "session_db", "metering_db", "incident_db")}
