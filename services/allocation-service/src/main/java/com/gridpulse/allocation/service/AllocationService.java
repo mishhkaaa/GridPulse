@@ -139,6 +139,11 @@ public class AllocationService {
         var req = requestRepo.findById(sessionId)
                 .orElseGet(() -> AllocationRequest.create(sessionId, vehicleId, stationId,
                         initialSoc, targetSoc, departureAt, attempt));
+        if (attempt > req.getAttempt()) {
+            // The session lost its allocation and asks for a new round. The stored request must move to that round (found by the grid-kill chaos run):
+            // before, it kept attempt N and its old state, Allocation decided for round N, Session discarded that as stale, and the session waited until departure.
+            req.startNewAttempt(attempt);
+        }
         req = requestRepo.save(req);
 
         processedEventRepo.save(new ProcessedEvent(CONSUMER, eventId));

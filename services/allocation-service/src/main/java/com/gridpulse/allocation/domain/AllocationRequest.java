@@ -100,6 +100,16 @@ public class AllocationRequest {
         this.updatedAt = Instant.now();
     }
 
+    /** Start allocation round {@code attempt}: same request, fresh state (the previous round's rejection/wait no longer applies). */
+    public void startNewAttempt(int attempt) {
+        this.attempt = attempt;
+        this.tryNo = 1;
+        this.state = State.PENDING;
+        this.lastRejection = null;
+        this.waitingSince = null;
+        this.updatedAt = Instant.now();
+    }
+
     public void incrementAttempt() {
         this.attempt++;
         this.tryNo = 1;
