@@ -349,6 +349,7 @@ Allocation succeeded: charger claimed (HELD) and grid capacity reserved (HELD).
 | `energyRequestedKwh` | number > 0 | yes |
 | `reservationExpiresAt` | timestamp (UTC) | yes |
 | `algorithmVersion` | string | yes |
+| `attempt` | integer >= 1 | no (CP-2; absent = 1) - the allocation round this answers, same meaning as `allocation.rejected.attempt` |
 
 ### `allocation.rejected`
 
