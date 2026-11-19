@@ -54,6 +54,7 @@ class SessionIntegrationTest {
 
     @Autowired SessionService service;
     @Autowired ChargingSessionRepository sessionRepo;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
     void clean() {
@@ -69,6 +70,54 @@ class SessionIntegrationTest {
         var s = service.createSession(req, UUID.randomUUID());
         assertThat(s.getStatus()).isEqualTo(SessionStatus.REQUESTED);
         assertThat(sessionRepo.findById(s.getSessionId())).isPresent();
+    }
+
+    // ----------------------------------------------------------------
+    // Idempotency-Key (contract common.yaml): same key+body -> same resource; same key+other body -> 422; concurrent -> one effect
+    // ----------------------------------------------------------------
+    @Test
+    void same_idempotency_key_and_body_returns_the_same_session_and_one_event() {
+        var key = UUID.randomUUID();
+        var r = req(UUID.randomUUID());
+        var first = service.createSession(r, key);
+        var second = service.createSession(r, key);
+        assertThat(second.getSessionId()).isEqualTo(first.getSessionId());
+        assertThat(sessionRepo.findAll().stream().filter(x -> x.getVehicleId().equals(r.vehicleId()))).hasSize(1);
+        assertThat(jdbc.queryForObject("select count(*) from outbox_events where event_key = ? and event_type = 'charging.requested'",
+                Integer.class, first.getSessionId().toString())).isEqualTo(1);
+    }
+
+    @Test
+    void same_idempotency_key_with_a_different_body_is_422() {
+        var key = UUID.randomUUID();
+        service.createSession(req(UUID.randomUUID()), key);
+        assertThatThrownBy(() -> service.createSession(req(UUID.randomUUID()), key))
+                .isInstanceOf(SessionException.class)
+                .extracting("code").isEqualTo("IDEMPOTENCY_KEY_REUSED");
+    }
+
+    @Test
+    void concurrent_requests_with_the_same_key_have_exactly_one_effect() throws Exception {
+        var key = UUID.randomUUID();
+        var r = req(UUID.randomUUID());
+        int threads = 12;
+        var executor = Executors.newFixedThreadPool(threads);
+        var latch = new CountDownLatch(1);
+        var ids = new CopyOnWriteArrayList<UUID>();
+        var futures = new CopyOnWriteArrayList<java.util.concurrent.Future<?>>();
+        for (int i = 0; i < threads; i++) {
+            futures.add(executor.submit(() -> {
+                latch.await();
+                ids.add(service.createSession(r, key).getSessionId());
+                return null;
+            }));
+        }
+        latch.countDown();
+        for (var f : futures) f.get(30, TimeUnit.SECONDS);
+        executor.shutdown();
+        assertThat(ids).hasSize(threads);
+        assertThat(ids.stream().distinct().count()).isEqualTo(1);
+        assertThat(sessionRepo.findAll().stream().filter(x -> x.getVehicleId().equals(r.vehicleId()))).hasSize(1);
     }
 
     // ----------------------------------------------------------------

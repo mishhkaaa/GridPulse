@@ -415,4 +415,19 @@ class ReservationProtocolTest {
         assertThat(audit.recomputedCommittedKw()).isEqualByComparingTo("0");
         assertThat(reservationRepo.findAll()).allSatisfy(r -> assertThat(r.getStatus().name()).isEqualTo("RELEASED"));
     }
+
+    // ---- Idempotency-Key on POST /feeders (contract common.yaml) ----
+    @Test
+    void tc_g12_feeder_creation_is_idempotent_on_the_key() {
+        var key = UUID.randomUUID();
+        var body = new com.gridpulse.grid.dto.FeederCreateRequest("Idem Feeder " + key, new BigDecimal("50"));
+        var first = service.createFeeder(body, key);
+        var replay = service.createFeeder(body, key);
+        assertThat(replay.feederId()).isEqualTo(first.feederId());
+        assertThat(jdbc.queryForObject("select count(*) from feeders where name = ?", Integer.class, body.name())).isEqualTo(1);
+
+        var other = new com.gridpulse.grid.dto.FeederCreateRequest("Other " + key, new BigDecimal("60"));
+        assertThatThrownBy(() -> service.createFeeder(other, key))
+                .isInstanceOf(GridCapacityException.class).extracting("code").isEqualTo("IDEMPOTENCY_KEY_REUSED");
+    }
 }

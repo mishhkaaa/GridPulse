@@ -39,6 +39,9 @@ public class SessionService {
     private final GridConfirmClient gridClient;
     private final MeterRegistry meterRegistry;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private IdempotencyKeys idempotencyKeys;
+
     private final Counter requestsTotal;
     private final Counter transitionsTotal;
     private final Counter eventsIgnored;
@@ -80,6 +83,13 @@ public class SessionService {
 
     @Transactional
     public ChargingSession createSession(SessionCreateRequest req, UUID idempotencyKey) {
+        // Idempotency-Key first: a replay must return the original session even if the request would no longer validate (e.g. departureAt now past).
+        var canonical = req.toString();
+        var replay = idempotencyKeys.begin(idempotencyKey, "POST /sessions", canonical);
+        if (replay.isPresent()) {
+            return getSession(replay.get());
+        }
+
         // Validate
         if (req.targetSocPercent().compareTo(req.initialSocPercent()) <= 0) {
             throw SessionException.validationFailed("targetSocPercent must be greater than initialSocPercent");
@@ -107,6 +117,8 @@ public class SessionService {
         var t = new SessionTransition(session.getSessionId(), null, SessionStatus.REQUESTED,
                 "POST /sessions", null, null, Instant.now());
         transitionRepo.save(t);
+
+        idempotencyKeys.complete(idempotencyKey, "POST /sessions", canonical, 202, session.getSessionId());
 
         // Outbox: charging.requested (INV-7: same TX)
         var correlationId = UUID.randomUUID();

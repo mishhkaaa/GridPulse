@@ -52,6 +52,9 @@ public class GridCapacityService {
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager em;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private IdempotencyKeys idempotencyKeys;
+
     public GridCapacityService(FeederRepository feederRepo,
                                 ReservationRepository reservationRepo,
                                 CapacityChangeRepository capacityChangeRepo,
@@ -90,8 +93,14 @@ public class GridCapacityService {
 
     @Transactional
     public FeederDto createFeeder(FeederCreateRequest req, UUID idempotencyKey) {
+        var canonical = req.toString();
+        var replay = idempotencyKeys.begin(idempotencyKey, "POST /feeders", canonical);
+        if (replay.isPresent()) {
+            return getFeeder(replay.get());
+        }
         var feeder = Feeder.create(UUID.randomUUID(), req.name(), req.capacityKw());
         feeder = feederRepo.save(feeder);
+        idempotencyKeys.complete(idempotencyKey, "POST /feeders", canonical, 201, feeder.getFeederId());
         log.info("Created feeder name={} id={} capacity={}kW", feeder.getName(), feeder.getFeederId(), feeder.getCapacityKw());
         registerFeederMetrics(feeder.getFeederId(), feeder.getName());
         return toDto(feeder);
