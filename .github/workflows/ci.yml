@@ -3,14 +3,18 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   contracts-and-infra:
-    name: Contracts, docs links, compose and shell syntax
+    name: Contracts, docs links, dashboards, compose and shell syntax
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,33 +23,104 @@ jobs:
           python-version: "3.12"
       - name: Install validators
         run: pip install jsonschema openapi-spec-validator pyyaml
-      - name: Validate event schemas/examples, OpenAPI specs, markdown links
+      - name: Validate event schemas/examples, OpenAPI specs, simulator scenarios, markdown links
         run: python scripts/validate-contracts.py
-      - name: Validate docker compose file
-        run: docker compose --env-file .env.example -f infrastructure/docker/docker-compose.yml --profile infra --profile obs config -q
+      - name: Grafana dashboards are exactly what the generator produces
+        run: |
+          python scripts/dev/gen_dashboards.py
+          git diff --exit-code -- infrastructure/observability/grafana/dashboards
+      - name: Validate docker compose file (all profiles)
+        run: docker compose --env-file .env.example -f infrastructure/docker/docker-compose.yml --profile infra --profile obs --profile apps --profile edge config -q
       - name: Shell syntax
-        run: for f in scripts/*.sh infrastructure/kafka/*.sh infrastructure/database/init/*.sh; do bash -n "$f"; done
+        run: for f in scripts/*.sh tests/chaos/*.sh infrastructure/kafka/*.sh infrastructure/database/init/*.sh; do bash -n "$f"; done
 
-  person2-java:
-    name: Person 2 Java and Testcontainers
+  java:
+    name: Java build + unit and Testcontainers integration tests (all 9 modules)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Verify services and messaging
-        run: ./mvnw -B -pl libs/gridpulse-test-support,libs/gridpulse-platform,services/vehicle-service,services/station-service,services/metering-service,services/incident-recovery-service -am verify
+      - name: Verify every module (libs, 7 services, discovery server, gateway)
+        run: ./mvnw -B verify
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: "**/target/surefire-reports/*.txt"
+          if-no-files-found: ignore
+          retention-days: 7
 
-  person2-python:
-    name: Simulator and recovery helpers
+  python:
+    name: Simulator, consistency/chaos helpers, soak tooling
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.12"
+          cache: pip
       - run: pip install -e 'simulator[dev]'
       - run: python -m pytest -q simulator/tests tests/consistency/recovery/test_checks_offline.py tests/chaos/test_cleanup_synthetic.py tests/chaos/test_annotations.py tests/performance/soak tests/integration/test_smoke_pagination.py
+
+  frontend:
+    name: Frontend lint, typecheck, unit tests, production build, dependency audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Dependency audit (runtime dependencies, high severity and above)
+        run: npm audit --omit=dev --audit-level=high
+
+  docker-images:
+    name: Docker images build (9 images)
+    runs-on: ubuntu-latest
+    needs: [java]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Package the jars the images copy
+        run: ./mvnw -B -q -DskipTests package
+      - name: Build every image
+        run: |
+          set -e
+          for ctx in services/vehicle-service services/station-service services/grid-capacity-service services/allocation-service services/charging-session-service \
+                     services/metering-service services/incident-recovery-service infrastructure/discovery-server infrastructure/api-gateway frontend; do
+            echo "::group::docker build $ctx"
+            docker build -t "gridpulse/$(basename $ctx):ci" "$ctx"
+            echo "::endgroup::"
+          done
+
+  dependency-review:
+    name: Dependency review (pull requests)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true   # needs the repository's dependency graph; informational where it is unavailable
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

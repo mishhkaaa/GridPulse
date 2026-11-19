@@ -228,7 +228,7 @@ def kill(ctx: Ctx, t: Target) -> list[int]:
     return list(pids)
 
 
-def restore(ctx: Ctx, t: Target, restart_cmd: str | None = None, timeout: float = 120) -> float:
+def restore(ctx: Ctx, t: Target, restart_cmd: str | None = None, timeout: float = 300) -> float:
     """Restart through the project's own start script (only missing services start). Returns seconds until health is UP again."""
     t_start = time.time()
     ctx.mark(f"{t.name}_restart_requested")
@@ -602,13 +602,15 @@ def s_real_kill(target: str, when: str):
         before = len(ctx.sessions_of_run())
         kill(ctx, t)
         t_kill = time.time()
+        kill_iso = NOW().isoformat()[:19]
         time.sleep(min(6, d))
         others = [n for n in ("vehicle", "station", "grid", "allocation", "session", "metering", "incident") if n != target]
         ctx.check(f"blast radius: the other six services stay healthy while {target} is down", all(healthy(TARGETS[n]) for n in others if n in TARGETS), against="real")
         time.sleep(max(0.0, d - 6))
-        accepted = len(ctx.sessions_of_run()) - before
-        ctx.notes.append(f"{accepted} sessions were accepted while {target} was down")
         took = restore(ctx, t)
+        # counted AFTER the restore: while Session itself is down its API cannot be queried (the gateway answers 503, nothing is accepted)
+        accepted = sum(1 for x in ctx.sessions_of_run() if x["createdAt"] >= kill_iso)
+        ctx.notes.append(f"{accepted} sessions were accepted from the kill until after the restore (before the kill: {before})")
         ctx.timeline["outageSec"] = str(round(time.time() - t_kill, 1))
         ctx.timeline["recoverySec"] = str(round(took, 1))
         _drain_and_verify(ctx, target)

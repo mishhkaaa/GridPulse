@@ -68,10 +68,27 @@ class VehicleUnknownRetryTest {
     }
 
     @Test
+    void waitingTimeSpentWhileAllocationWasDownDoesNotCountAsGrace() {
+        var req = request();
+        service.evaluateRequest(req, UUID.randomUUID(), null);
+        // the request has been waiting for 10 minutes, but this process only started 5 seconds ago (it was down / replaying its Kafka backlog)
+        ReflectionTestUtils.setField(req, "waitingSince", Instant.now().minusSeconds(600));
+        ReflectionTestUtils.setField(service, "startedAt", Instant.now().minusSeconds(5));
+        service.evaluateRequest(req, UUID.randomUUID(), null);
+        assertThat(req.getState()).isEqualTo(AllocationRequest.State.WAITING);
+        verify(publisher, never()).publishAllocationRejected(any(), anyInt(), any(), eq(false), any(), any());
+        // once the process has been up for longer than the grace period, the same request is finally rejected
+        ReflectionTestUtils.setField(service, "startedAt", Instant.now().minusSeconds(61));
+        service.evaluateRequest(req, UUID.randomUUID(), null);
+        assertThat(req.getState()).isEqualTo(AllocationRequest.State.ABORTED);
+    }
+
+    @Test
     void anUnknownVehicleBecomesAFinalRejectionAfterTheGracePeriod() {
         var req = request();
         service.evaluateRequest(req, UUID.randomUUID(), null);                       // waiting since now
         ReflectionTestUtils.setField(req, "waitingSince", Instant.now().minusSeconds(61));
+        ReflectionTestUtils.setField(service, "startedAt", Instant.now().minusSeconds(120));
         service.evaluateRequest(req, UUID.randomUUID(), null);
         assertThat(req.getState()).isEqualTo(AllocationRequest.State.ABORTED);
         verify(publisher).publishAllocationRejected(any(), anyInt(), eq("VEHICLE_UNKNOWN"), eq(false), any(), any());

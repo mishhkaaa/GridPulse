@@ -52,6 +52,9 @@ public class AllocationService {
     private final Counter allocationRejectedFinalCounter;
     private final Timer allocationDurationTimer;
 
+    /** When this process started: the VEHICLE_UNKNOWN grace never counts time before it (see evaluateRequest). */
+    private final Instant startedAt = Instant.now();
+
     @Value("${gridpulse.allocation.vehicle-unknown-grace-sec:60}")
     private long vehicleUnknownGraceSec;
 
@@ -167,7 +170,11 @@ public class AllocationService {
             log.warn("Vehicle {} not found in read model for session {}", req.getVehicleId(), req.getSessionId());
             // The vehicle read model is fed by vehicle.registered events and may lag briefly: retry for a bounded grace period only.
             // A vehicle still unknown after that is a permanent validation failure, not something to retry forever.
-            var since = req.getWaitingSince() != null ? req.getWaitingSince() : req.getCreatedAt();
+            // The grace only counts time in which THIS process was running: while Allocation is down (or still replaying the Kafka backlog after a
+            // restart) the vehicle read model cannot be complete, so a vehicle must not be judged unknown. Found by the grid/allocation chaos runs:
+            // measuring from waitingSince alone failed sessions that had waited out an Allocation outage.
+            var waitedSince = req.getWaitingSince() != null ? req.getWaitingSince() : req.getCreatedAt();
+            var since = waitedSince.isAfter(startedAt) ? waitedSince : startedAt;
             if (java.time.Duration.between(since, Instant.now()).getSeconds() >= vehicleUnknownGraceSec) {
                 rejectFinal(req, "VEHICLE_UNKNOWN", correlationId, causationId);
             } else {
