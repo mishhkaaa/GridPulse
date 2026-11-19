@@ -49,6 +49,9 @@ public class AllocationService {
     private final Counter allocationRejectedFinalCounter;
     private final Timer allocationDurationTimer;
 
+    @Value("${gridpulse.allocation.vehicle-unknown-grace-sec:60}")
+    private long vehicleUnknownGraceSec;
+
     @Value("${gridpulse.allocation.queue.batch-size:20}")
     private int queueBatchSize;
 
@@ -158,7 +161,14 @@ public class AllocationService {
         var vehicleOpt = vehicleRepo.findById(req.getVehicleId());
         if (vehicleOpt.isEmpty()) {
             log.warn("Vehicle {} not found in read model for session {}", req.getVehicleId(), req.getSessionId());
-            rejectRetryable(req, "VEHICLE_UNKNOWN", correlationId, causationId);
+            // The vehicle read model is fed by vehicle.registered events and may lag briefly: retry for a bounded grace period only.
+            // A vehicle still unknown after that is a permanent validation failure, not something to retry forever.
+            var since = req.getWaitingSince() != null ? req.getWaitingSince() : req.getCreatedAt();
+            if (java.time.Duration.between(since, Instant.now()).getSeconds() >= vehicleUnknownGraceSec) {
+                rejectFinal(req, "VEHICLE_UNKNOWN", correlationId, causationId);
+            } else {
+                rejectRetryable(req, "VEHICLE_UNKNOWN", correlationId, causationId);
+            }
             return;
         }
         var vehicle = vehicleOpt.get();
@@ -296,6 +306,12 @@ public class AllocationService {
 
     private void reject(AllocationRequest req, String reason, boolean retryable,
                          AllocationDecision.Outcome outcome, UUID correlationId, UUID causationId) {
+        // A queued request that is re-evaluated and rejected for the SAME retryable reason has already been told so:
+        // do not write another decision or publish another allocation.rejected on every tick (event flood).
+        if (retryable && req.getState() == AllocationRequest.State.WAITING && reason.equals(req.getLastRejection())) {
+            log.debug("Session {} still waiting ({}), not re-announcing", req.getSessionId(), reason);
+            return;
+        }
         var allocationId = deriveAllocationId(req.getSessionId(), req.getAttempt(), req.getTryNo());
         var decision = AllocationDecision.rejected(allocationId, req.getSessionId(), req.getAttempt(), outcome, reason);
         decisionRepo.save(decision);
