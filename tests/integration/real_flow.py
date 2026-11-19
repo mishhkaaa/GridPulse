@@ -89,6 +89,9 @@ def read_topic(topic: str, since_iso: str) -> list[dict]:
     return out
 
 
+SCENARIO = ROOT / "simulator/scenarios" / os.environ.get("REAL_FLOW_SCENARIO", "real-flow.json")   # real-flow-gateway.json drives the same flow through the API gateway
+
+
 def main() -> int:
     started = datetime.now(timezone.utc)
     stamp = started.strftime("%Y%m%dT%H%M%SZ")
@@ -105,7 +108,7 @@ def main() -> int:
           and "gridpulse" in http.get(U["session"] + "/actuator/prometheus").text)
 
     print("1-4,8-9. simulator scenario real-flow.json (deterministic, ~70 s)")
-    p = subprocess.run([sys.executable, "-m", "gridpulse_sim", "run", str(ROOT / "simulator/scenarios/real-flow.json"), "--out", str(run_dir / "sim"), "--drain-sec", "60"],
+    p = subprocess.run([sys.executable, "-m", "gridpulse_sim", "run", str(SCENARIO), "--out", str(run_dir / "sim"), "--drain-sec", "60"],
                        cwd=ROOT / "simulator", capture_output=True, text=True, timeout=1500)
     print("   " + (p.stdout.strip().splitlines()[-1] if p.stdout.strip() else p.stderr[-300:]))
     check("sim", "simulator finished", p.returncode == 0, p.stderr[-200:] if p.returncode else "")
@@ -230,7 +233,7 @@ def main() -> int:
         dlq[name] = sum(int(l.split(":")[-1]) for l in r.stdout.splitlines() if l.count(":") >= 2)
     print("   DLQ end offsets (cumulative, includes earlier runs):", {k.split('.')[1]: v for k, v in dlq.items() if v})
 
-    result = {"startedAt": ISO(started), "finishedAt": ISO(datetime.now(timezone.utc)), "environment": "REAL seven services, no stubs", "scenario": "simulator/scenarios/real-flow.json",
+    result = {"startedAt": ISO(started), "finishedAt": ISO(datetime.now(timezone.utc)), "environment": "REAL seven services, no stubs", "scenario": str(SCENARIO.relative_to(ROOT)).replace("\\", "/"),
               "passed": all(c["status"] == "PASS" for c in checks), "ids": ids, "sessionsByStatus": by_status, "eventsPerType": per_type, "schemaViolations": {k: sorted(set(v)) for k, v in viol.items()},
               "dlqEndOffsets": dlq, "simulator": summ, "checks": checks}
     out = ROOT / "docs" / "progress" / "evidence" / f"real-flow-{stamp}.json"

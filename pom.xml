@@ -21,5 +21,7 @@
     <module>services/grid-capacity-service</module>
     <module>services/allocation-service</module>
     <module>services/charging-session-service</module>
+    <module>infrastructure/discovery-server</module>
+    <module>infrastructure/api-gateway</module>
   </modules>
 </project>

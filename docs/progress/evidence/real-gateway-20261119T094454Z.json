@@ -1,0 +1,173 @@
+{
+  "passed": true,
+  "startedAt": "2026-11-19T09:44:27.561301+00:00",
+  "withOutage": true,
+  "eureka": {
+    "GRID-CAPACITY-SERVICE": [
+      "UP"
+    ],
+    "API-GATEWAY": [
+      "UP"
+    ],
+    "CHARGING-SESSION-SERVICE": [
+      "UP"
+    ],
+    "METERING-SERVICE": [
+      "UP"
+    ],
+    "INCIDENT-RECOVERY-SERVICE": [
+      "UP"
+    ],
+    "VEHICLE-SERVICE": [
+      "UP"
+    ],
+    "STATION-SERVICE": [
+      "UP"
+    ],
+    "ALLOCATION-SERVICE": [
+      "UP"
+    ]
+  },
+  "checks": [
+    {
+      "check": "VEHICLE-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "STATION-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "GRID-CAPACITY-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "ALLOCATION-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "CHARGING-SESSION-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "METERING-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "INCIDENT-RECOVERY-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "API-GATEWAY registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "GET /api/v1/vehicles via gateway == direct :8081",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/stations via gateway == direct :8082",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/feeders via gateway == direct :8083",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/allocations via gateway == direct :8084",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/sessions via gateway == direct :8085",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/metering/readings?sessionId=00000000-0000-4000-8000-000000000000 via gateway == direct :8086",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/incidents via gateway == direct :8087",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "a correlation id is generated when the client sends none",
+      "status": "PASS",
+      "detail": "691ec1be-3a17-4062-bc77-e376e1b023f2"
+    },
+    {
+      "check": "a client-supplied UUID correlation id is kept",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "Redis rate limiter is active (X-RateLimit-Remaining header present)",
+      "status": "PASS",
+      "detail": "{'x-ratelimit-remaining': '399', 'x-ratelimit-requested-tokens': '1', 'x-ratelimit-burst-capacity': '400', 'x-ratelimit-replenish-rate': '200'}"
+    },
+    {
+      "check": "operator endpoint /api/v1/dlq is closed without a token (403 problem+json)",
+      "status": "PASS",
+      "detail": "403 {\"type\":\"urn:gridpulse:error:forbidden\",\"title\":\"Operator endpoint\",\"status\":403,\"code\":\"FORBIDDEN\","
+    },
+    {
+      "check": "/actuator/env is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "/actuator/prometheus is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "/actuator/health is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "/internal/x is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "/api/v1/nonexistent is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "gateway's own actuator is served on the separate management port 8090 only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "vehicle down -> controlled 503 problem+json via the gateway",
+      "status": "PASS",
+      "detail": "503 {\"type\":\"urn:gridpulse:error:service-unavailable\",\"title\":\"service unavailable\",\"status\":503,\"code\":\"SERVICE_UNAVAILABLE"
+    },
+    {
+      "check": "other services keep working during the outage",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "routing recovers after the service is restarted (no gateway restart needed)",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}
