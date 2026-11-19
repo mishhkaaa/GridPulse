@@ -148,9 +148,25 @@ public class SessionEventPublisher {
             envelope.put("causationId", causationId != null ? causationId.toString() : null);
             envelope.put("payload", payloadObj);
             var json = objectMapper.writeValueAsString(envelope);
-            outboxRepo.save(new OutboxEvent(eventId, TOPIC, sessionId.toString(), eventType, json));
+            outboxRepo.save(new OutboxEvent(eventId, TOPIC, sessionId.toString(), eventType, json)
+                    .withHeaders(outboxHeaders(String.valueOf(envelope.get("correlationId")))));
         } catch (Exception e) {
             throw new RuntimeException("Failed to write session outbox event: " + eventType, e);
         }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.tracing.Tracer tracer;
+
+    /** Headers persisted with the outbox row: W3C traceparent of the CURRENT span (the relay publishes later, on another thread) and the correlation id. */
+    private String outboxHeaders(String correlationId) {
+        var sb = new StringBuilder("{\"x-correlation-id\":\"").append(correlationId).append('"');
+        var span = tracer == null ? null : tracer.currentSpan();
+        if (span != null) {
+            var c = span.context();
+            sb.append(",\"traceparent\":\"00-").append(c.traceId()).append('-').append(c.spanId()).append('-')
+              .append(Boolean.FALSE.equals(c.sampled()) ? "00" : "01").append('"');
+        }
+        return sb.append('}').toString();
     }
 }

@@ -14,7 +14,10 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.MicrometerConsumerListener;
+import org.springframework.kafka.listener.ConsumerRecordRecoverer;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DefaultErrorHandler;
@@ -32,11 +35,13 @@ public class KafkaConfig {
     }
 
     @Bean
-    public ConsumerFactory<String, String> consumerFactory() {
+    public ConsumerFactory<String, String> consumerFactory(MeterRegistry meterRegistry) {
         var props = new HashMap<>(kafkaProperties.buildConsumerProperties());
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
-        return new DefaultKafkaConsumerFactory<>(props);
+        var cf = new DefaultKafkaConsumerFactory<String, String>(props);
+        cf.addListener(new MicrometerConsumerListener<>(meterRegistry));   // kafka_consumer_* (lag) metrics for the dashboards
+        return cf;
     }
 
     /**
@@ -70,19 +75,29 @@ public class KafkaConfig {
     }
 
     @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(DeadLetterPublishingRecoverer deadLetterRecoverer) {
+    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(DeadLetterPublishingRecoverer deadLetterRecoverer,
+                                                                                                  ConsumerFactory<String, String> consumerFactory, MeterRegistry meterRegistry) {
         var factory = new ConcurrentKafkaListenerContainerFactory<String, String>();
-        factory.setConsumerFactory(consumerFactory());
+        factory.setConsumerFactory(consumerFactory);
+        factory.getContainerProperties().setObservationEnabled(true);   // consumer spans, parent = traceparent record header
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
 
         // Retry: 3 attempts with exponential backoff (200ms -> 400ms -> 800ms)
         var backoff = new ExponentialBackOff(200L, 2.0);
         backoff.setMaxAttempts(3);
-        var errorHandler = new DefaultErrorHandler(deadLetterRecoverer, backoff);
+        var errorHandler = new DefaultErrorHandler(countingRecoverer(deadLetterRecoverer, meterRegistry), backoff);
         // manual ack mode: without this the dead-lettered record's offset is not committed (lag stays 1, reprocessed after a restart)
         errorHandler.setCommitRecovered(true);
         factory.setCommonErrorHandler(errorHandler);
 
         return factory;
+    }
+
+    /** Counts every dead-lettered record (gridpulse_dlq_messages_total{topic}) before it is published to the .dlq topic. */
+    private static ConsumerRecordRecoverer countingRecoverer(DeadLetterPublishingRecoverer delegate, MeterRegistry registry) {
+        return (rec, ex) -> {
+            delegate.accept(rec, ex);
+            registry.counter("gridpulse_dlq_messages_total", "topic", rec.topic()).increment();
+        };
     }
 }

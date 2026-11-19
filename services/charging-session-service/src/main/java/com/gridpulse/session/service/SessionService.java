@@ -29,6 +29,9 @@ import java.util.UUID;
 public class SessionService {
 
     private static final Logger log = LoggerFactory.getLogger(SessionService.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER = "charging-session-service";
     private static final List<SessionStatus> TERMINAL = SessionStatus.TERMINAL.stream().toList();
 
@@ -534,6 +537,7 @@ public class SessionService {
     /** Returns true if this is the first time we see this eventId (safe to process). */
     private boolean dedup(UUID eventId) {
         if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER, eventId)) {
+            if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER).increment();
             eventsIgnored.increment();
             return false;
         }

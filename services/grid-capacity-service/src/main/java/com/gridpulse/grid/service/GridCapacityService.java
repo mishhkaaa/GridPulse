@@ -30,6 +30,9 @@ import java.util.*;
 public class GridCapacityService {
 
     private static final Logger log = LoggerFactory.getLogger(GridCapacityService.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER_NAME = "grid-capacity-service";
 
     private final FeederRepository feederRepo;
@@ -392,6 +395,7 @@ public class GridCapacityService {
     public void handleSessionTerminalEvent(UUID eventId, UUID sessionId, String reason) {
         // Idempotency check
         if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER_NAME, eventId)) {
+            if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER_NAME).increment();
             log.debug("Event {} already processed, skipping", eventId);
             return;
         }

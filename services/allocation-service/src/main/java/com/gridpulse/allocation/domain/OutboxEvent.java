@@ -49,6 +49,12 @@ public class OutboxEvent {
         this.createdAt = Instant.now();
     }
 
+    /** Record headers stored with the event (traceparent, x-correlation-id): the relay runs on another thread and must keep the original trace. */
+    public OutboxEvent withHeaders(String headersJson) {
+        this.headers = headersJson;
+        return this;
+    }
+
     public void markPublished() { this.publishedAt = Instant.now(); }
 
     public Long getId() { return id; }

@@ -32,6 +32,9 @@ import java.util.UUID;
 public class AllocationService {
 
     private static final Logger log = LoggerFactory.getLogger(AllocationService.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER = "allocation-service";
 
     private final AllocationRequestRepository requestRepo;
@@ -101,6 +104,7 @@ public class AllocationService {
                                          Instant departureAt, int attempt, UUID correlationId) {
         // Idempotency check
         if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER, eventId)) {
+            if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER).increment();
             log.debug("Event {} already processed", eventId);
             return;
         }
@@ -363,6 +367,7 @@ public class AllocationService {
     @Transactional
     public void handleSessionTerminal(UUID eventId, UUID sessionId) {
         if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER + "-terminal", eventId)) {
+            if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER + "-terminal").increment();
             return;
         }
         requestRepo.findById(sessionId).ifPresent(req -> {
