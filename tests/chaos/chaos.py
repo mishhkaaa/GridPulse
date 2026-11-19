@@ -62,6 +62,7 @@ def _svc(name: str, port: int, jar: str) -> Target:
 TARGETS = {t.name: t for t in [
     _svc("vehicle", 8081, "vehicle-service"), _svc("station", 8082, "station-service"), _svc("metering", 8086, "metering-service"),
     _svc("incident", 8087, "incident-recovery-service"),
+    _svc("grid", 8083, "grid-capacity-service"), _svc("session", 8085, "charging-session-service"),
     Target("allocation", "process", 8084, r"allocation-service[\\/]target[\\/]allocation-service-[0-9.]+(-SNAPSHOT)?\.jar", external=True),
     Target("kafka", "container", container="gridpulse-kafka-1", infra=True),
 ]}
@@ -160,8 +161,10 @@ class Ctx:
 
     # ---- traffic (domain simulator, Person 1 stubs underneath)
     def start_traffic(self, scenario: str) -> dict:
+        if self.args.p1_real and scenario in ("chaos", "burst"):
+            scenario = f"real-{scenario}"   # time-model-feasible scenarios for the real services (docs/progress/integration-sprint-1.md)
         out = self.out_dir / "sim"
-        self.traffic = subprocess.Popen([sys.executable, "-m", "gridpulse_sim", "run", str(ROOT / "simulator" / "scenarios" / f"{scenario}.json"), "--out", str(out), "--drain-sec", "25"],
+        self.traffic = subprocess.Popen([sys.executable, "-m", "gridpulse_sim", "run", str(ROOT / "simulator" / "scenarios" / f"{scenario}.json"), "--out", str(out), "--drain-sec", "240" if self.args.p1_real else "25"],
                                         cwd=ROOT / "simulator", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.traffic_started = NOW()
         topo = wait_for(lambda: json.loads((out / "topology.json").read_text()) if (out / "topology.json").exists() else None, 90, 0.5)
@@ -229,7 +232,11 @@ def restore(ctx: Ctx, t: Target, restart_cmd: str | None = None, timeout: float 
     """Restart through the project's own start script (only missing services start). Returns seconds until health is UP again."""
     t_start = time.time()
     ctx.mark(f"{t.name}_restart_requested")
-    if t.external:
+    if ctx.args.p1_real:
+        # real stack: scripts/stack-up.sh starts only the services that are not running (with Eureka + gateway when Eureka answers)
+        gw = ["--gateway"] if healthy(Target("eureka", "process", 8761)) else []
+        subprocess.Popen([bash(), "scripts/stack-up.sh", "--fast", *gw], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif t.external:
         if not restart_cmd:
             raise RuntimeError(f"{t.name} is not a Person 2 service: pass --restart-cmd to restore it")
         subprocess.Popen(restart_cmd, shell=True, cwd=ROOT)
@@ -563,6 +570,65 @@ def s_allocation_harness(ctx: Ctx, d: float) -> None:
         ctx.add(r)
 
 
+# ----------------------------------------------------------------------------- REAL-STACK scenarios (Person 1 services real, driven through --p1-real)
+def _drain_and_verify(ctx: Ctx, label: str) -> None:
+    """After traffic ends: every session of the run is terminal, nothing is stuck, then the full database-backed invariant suite."""
+    summ = ctx.finish_traffic(240)
+    deadline = time.time() + 150
+    while time.time() < deadline and not all(s["status"] in C.TERMINAL for s in ctx.sessions_of_run()):
+        time.sleep(3)
+    sess = ctx.sessions_of_run()
+    statuses: dict[str, int] = {}
+    for x in sess:
+        statuses[x["status"]] = statuses.get(x["status"], 0) + 1
+    ctx.check(f"{label}: every accepted session reached a terminal state (none lost or stuck)", bool(sess) and all(x["status"] in C.TERMINAL for x in sess), str(statuses), sessions=len(sess))
+    ctx.check(f"{label}: every session COMPLETED (the outage cost time, not correctness)", bool(sess) and all(x["status"] == "COMPLETED" for x in sess), str(statuses))
+    wait_group_quiet("charging-session-service")
+    for r in C.real_suite(ctx.env):
+        ctx.add(r)
+    _ = summ
+
+
+def s_real_kill(target: str, when: str):
+    """Factory: SIGKILL one REAL Person 1 service while traffic is flowing, restore it, then prove the invariants."""
+    def scenario(ctx: Ctx, d: float) -> None:
+        t = TARGETS[target]
+        ctx.start_traffic("chaos")
+        if when == "charging":
+            wait_for(lambda: ctx.charging() >= 2, 150, 1)
+        else:                                   # mid-allocation: the first session exists, more are arriving
+            wait_for(lambda: len(ctx.sessions_of_run()) >= 1, 90, 0.5)
+        ctx.mark("fault_window_open")
+        before = len(ctx.sessions_of_run())
+        kill(ctx, t)
+        t_kill = time.time()
+        time.sleep(min(6, d))
+        others = [n for n in ("vehicle", "station", "grid", "allocation", "session", "metering", "incident") if n != target]
+        ctx.check(f"blast radius: the other six services stay healthy while {target} is down", all(healthy(TARGETS[n]) for n in others if n in TARGETS), against="real")
+        time.sleep(max(0.0, d - 6))
+        accepted = len(ctx.sessions_of_run()) - before
+        ctx.notes.append(f"{accepted} sessions were accepted while {target} was down")
+        took = restore(ctx, t)
+        ctx.timeline["outageSec"] = str(round(time.time() - t_kill, 1))
+        ctx.timeline["recoverySec"] = str(round(took, 1))
+        _drain_and_verify(ctx, target)
+    scenario.__doc__ = f"SIGKILL the REAL {target} service {'during active charging' if when == 'charging' else 'during allocation'}, restore it, verify INV-1..9 from the databases."
+    return scenario
+
+
+def s_burst_restart(ctx: Ctx, d: float) -> None:
+    """Restart the Kafka consumers of Allocation and Session (kill + restart each, one after the other) while a request burst is in flight."""
+    ctx.start_traffic("burst")
+    wait_for(lambda: len(ctx.sessions_of_run()) >= 1, 90, 0.5)
+    for name in ("allocation", "session"):
+        t = TARGETS[name]
+        kill(ctx, t)
+        time.sleep(min(4, d))
+        restore(ctx, t)
+        time.sleep(3)
+    _drain_and_verify(ctx, "burst-restart")
+
+
 def kafka_all(topic: str, raw: bool = False) -> list:
     from confluent_kafka import Consumer
     c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": "chaos-read-" + uuid.uuid4().hex[:6], "auto.offset.reset": "earliest", "enable.auto.commit": False})
@@ -586,6 +652,8 @@ SCENARIOS = {
     "station-kill": (s_station_kill, 20, "process"), "metering-kill": (s_metering_kill, 20, "process"), "incident-kill": (s_incident_kill, 45, "process"),
     "kafka-pause": (s_kafka_pause, 20, "infra"), "duplicate-delivery": (s_duplicate_delivery, 10, "state-safe"), "out-of-order": (s_out_of_order, 0, "state-safe"),
     "consumer-resume": (s_consumer_resume, 0, "isolated"), "allocation-harness": (s_allocation_harness, 30, "external"),
+    "allocation-kill": (s_real_kill("allocation", "allocating"), 20, "process"), "grid-kill": (s_real_kill("grid", "allocating"), 20, "process"),
+    "session-kill": (s_real_kill("session", "charging"), 20, "process"), "burst-restart": (s_burst_restart, 8, "process"),
 }
 
 
@@ -752,7 +820,11 @@ def main() -> int:
             "duplicate-delivery": ["re-publish retained events (same eventIds) x3 to the SAME topics (non-destructive, idempotency test)"],
             "out-of-order": ["publish shuffled telemetry for a NEW random session + stale station events for a NEW random station"],
             "consumer-resume": ["create an ISOLATED topic gridpulse.chaos.<id> and group chaos-<id>, crash and restart a child consumer, delete both"],
-            "allocation-harness": ["(Person 1's service) hard-kill the process owning :8084, restore with --restart-cmd"]}[a.scenario]
+            "allocation-harness": ["(Person 1's service) hard-kill the process owning :8084, restore with --restart-cmd"],
+            "allocation-kill": ["hard-kill the process owning :8084 (allocation-service jar) during allocation, restore via scripts/stack-up.sh", "needs --p1-real"],
+            "grid-kill": ["hard-kill the process owning :8083 (grid-capacity-service jar) during reservations, restore via scripts/stack-up.sh", "needs --p1-real"],
+            "session-kill": ["hard-kill the process owning :8085 (charging-session-service jar) during active sessions, restore via scripts/stack-up.sh", "needs --p1-real"],
+            "burst-restart": ["kill+restart Allocation, then Session (their Kafka consumers) during a request burst", "needs --p1-real"]}[a.scenario]
     banner(plan)
     if a.dry_run:
         return 0
@@ -761,6 +833,9 @@ def main() -> int:
         return 3
     if kind == "infra" and not a.allow_infra:
         print("\nREFUSING: container-level fault needs --allow-infra as well.", file=sys.stderr)
+        return 3
+    if a.scenario in ("allocation-kill", "grid-kill", "session-kill", "burst-restart") and not a.p1_real:
+        print("\nREFUSING: this scenario targets the REAL Person 1 services; pass --p1-real.", file=sys.stderr)
         return 3
     ctx = Ctx(a.scenario, a)
     print(f"\nRUN {a.scenario} (p1={'real' if a.p1_real else 'STUB'}) -> {ctx.out_dir}")
@@ -777,8 +852,8 @@ def main() -> int:
         # Safety net: whatever happened, make sure everything we may have broken is back.
         if kind == "infra":
             run(["docker", "unpause", TARGETS["kafka"].container])
-        if kind == "process" and not a.scenario.startswith("allocation"):
-            for tn in ("station", "metering", "incident", "vehicle"):
+        if kind == "process" and not a.scenario.startswith("allocation-h"):
+            for tn in (("station", "metering", "incident", "vehicle") + (("grid", "allocation", "session") if a.p1_real else ())):
                 if not healthy(TARGETS[tn]):
                     restore(ctx, TARGETS[tn])
     ctx.mark("end")

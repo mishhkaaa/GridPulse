@@ -86,6 +86,7 @@ def main() -> int:
     ok = all(c["status"] == "PASS" for c in checks)
     for c in checks:
         print(f"  [{c['status']}] {c['check']} - {c['detail']}")
+    http.post(f"{GW}/api/v1/sessions/{sid}/cancel", json={"reason": "test cleanup"})   # the test station sends no heartbeat, the session would wait for a charger forever
     out = ROOT / "docs/progress/evidence" / f"real-trace-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
     out.write_text(json.dumps({"passed": ok, "traceId": trace_id, "sessionId": sid, "services": services, "checks": checks, "spans": spans}, indent=2), encoding="utf-8")
     print(f"\n{'TRACE TEST PASSED' if ok else 'TRACE TEST FAILED'} - evidence: {out}")

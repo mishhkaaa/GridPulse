@@ -232,10 +232,13 @@ def inv5_valid_transitions(env: Env) -> CheckResult:
     name = "INV-5 every recorded session transition is allowed by the state machine"
     allowed = {("REQUESTED", "RESERVED"), ("REQUESTED", "WAITING"), ("REQUESTED", "FAILED"), ("WAITING", "RESERVED"), ("WAITING", "FAILED"), ("RESERVED", "CHARGING"),
                ("RESERVED", "WAITING"), ("CHARGING", "PAUSED"), ("CHARGING", "COMPLETED"), ("CHARGING", "WAITING"), ("CHARGING", "FAILED"), ("PAUSED", "CHARGING"),
-               ("PAUSED", "WAITING"), ("PAUSED", "FAILED")} | {(s, "CANCELLED") for s in ("REQUESTED", "WAITING", "RESERVED", "CHARGING", "PAUSED")}
+               ("PAUSED", "WAITING"), ("PAUSED", "FAILED"),
+               # ("WAITING", "WAITING"): docs/architecture/05 section 3.2 - a retryable rejection of a WAITING session only updates status_reason
+               ("WAITING", "WAITING")} | {(s, "CANCELLED") for s in ("REQUESTED", "WAITING", "RESERVED", "CHARGING", "PAUSED")}
     try:
         sessions = env.pages("session", "/api/v1/sessions")
         bad = 0
+        offenders: list[str] = []
         for s in sessions[:200]:
             r = env.get("session", f"/api/v1/sessions/{s['sessionId']}/transitions")
             if r.status_code == 404:
@@ -243,9 +246,129 @@ def inv5_valid_transitions(env: Env) -> CheckResult:
             for t in r.json()["items"]:
                 if t["fromStatus"] is not None and (t["fromStatus"], t["toStatus"]) not in allowed:
                     bad += 1
-        return CheckResult(name, "PASS" if not bad else "FAIL", f"{len(sessions)} sessions checked, {bad} invalid transitions", env.p1())
+                    offenders.append(f"{s['sessionId'][:8]}:{t['fromStatus']}->{t['toStatus']}")
+        return CheckResult(name, "PASS" if not bad else "FAIL", f"{len(sessions)} sessions checked, {bad} invalid transitions" + (f" ({', '.join(offenders[:6])})" if offenders else ""), env.p1())
     except (httpx.HTTPError, KeyError):
         return pending(name, "Charging Session Service not reachable")
+
+
+# ------------------------------------------------------------------ REAL-STACK invariants read from the authoritative per-service PostgreSQL databases
+# (final-completion phase 4). Read-only SELECTs through the Postgres container; nothing here writes. Numbering follows docs/architecture/05 (the repo's
+# INV-1..9); "R-1" is the extra liveness property "terminal sessions eventually release their reservation and claim".
+POSTGRES_CONTAINER = "gridpulse-postgres-1"
+
+
+def psql(db: str, sql: str, timeout: int = 60) -> str:
+    p = subprocess.run(["docker", "exec", POSTGRES_CONTAINER, "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=timeout)
+    if p.returncode != 0:
+        raise RuntimeError(f"psql {db}: {p.stderr.strip()[:200]}")
+    return p.stdout.strip()
+
+
+def _count(db: str, sql: str) -> int:
+    return int(psql(db, sql) or 0)
+
+
+def _ids(db: str, sql: str) -> set[str]:
+    out = psql(db, sql)
+    return set(out.splitlines()) if out else set()
+
+
+def _db_check(name: str, fn, retries: int = 1, wait: float = 3.0) -> CheckResult:
+    """fn() -> (ok, detail). Retried for eventually-consistent properties (the first success wins, the last failure is reported)."""
+    last = (False, "not evaluated")
+    for i in range(retries):
+        try:
+            last = fn()
+        except Exception as e:  # noqa: BLE001
+            last = (False, f"{type(e).__name__}: {e}")
+        if last[0]:
+            break
+        if i < retries - 1:
+            time.sleep(wait)
+    return CheckResult(name, "PASS" if last[0] else "FAIL", last[1], "real-db")
+
+
+def db_inv1(env: Env) -> CheckResult:
+    def f():
+        bad = _count("grid_db", "select count(*) from feeders f where f.reserved_kw > f.capacity_kw or f.reserved_kw <> coalesce((select sum(granted_kw) from reservations r "
+                                "where r.feeder_id = f.feeder_id and r.status in ('HELD','CONFIRMED')), 0)")
+        n = _count("grid_db", "select count(*) from feeders")
+        return bad == 0, f"{n} feeders, {bad} with committed > capacity or counter != sum of active reservations"
+    return _db_check("INV-1 (DB) committed power <= capacity and counter == sum(active granted_kw) on every feeder", f, retries=3)
+
+
+def db_inv2(env: Env) -> CheckResult:
+    def f():
+        bad = _count("grid_db", "select count(*) from (select session_id from reservations where status in ('HELD','CONFIRMED') group by session_id having count(*) > 1) x")
+        return bad == 0, f"{bad} sessions with more than one active reservation"
+    return _db_check("INV-2 (DB) at most one active reservation per session", f)
+
+
+def db_inv3(env: Env) -> CheckResult:
+    def f():
+        a = _count("station_db", "select count(*) from (select charger_id from charger_claims where status in ('HELD','CONFIRMED') group by charger_id having count(*) > 1) x")
+        b = _count("station_db", "select count(*) from (select session_id from charger_claims where status in ('HELD','CONFIRMED') group by session_id having count(*) > 1) x")
+        return a == 0 and b == 0, f"{a} chargers with >1 active claim, {b} sessions with >1 active claim"
+    return _db_check("INV-3 (DB) at most one active claim per charger and per session", f)
+
+
+def db_inv4(env: Env) -> CheckResult:
+    def f():
+        charging = _ids("session_db", "select session_id from charging_sessions where status = 'CHARGING'")
+        confirmed = _ids("grid_db", "select session_id from reservations where status = 'CONFIRMED'")
+        missing = charging - confirmed
+        return not missing, f"{len(charging)} CHARGING sessions, {len(missing)} without a CONFIRMED reservation"
+    return _db_check("INV-4 (DB) every CHARGING session has a CONFIRMED reservation", f, retries=4)
+
+
+def db_inv6(env: Env) -> CheckResult:
+    def f():
+        bad = _count("session_db", "select count(*) from (select vehicle_id from charging_sessions where status not in ('COMPLETED','FAILED','CANCELLED') group by vehicle_id having count(*) > 1) x")
+        return bad == 0, f"{bad} vehicles with more than one open session"
+    return _db_check("INV-6 (DB) at most one open session per vehicle", f)
+
+
+def db_inv7(env: Env) -> CheckResult:
+    """Every accepted session has its charging.requested outbox row (written in the same transaction), and every outbox is eventually published."""
+    def f():
+        lost = _count("session_db", "select count(*) from charging_sessions s where not exists (select 1 from outbox_events o where o.event_type = 'charging.requested' and o.event_key = s.session_id::text)")
+        unpub = {db: _count(db, "select count(*) from outbox_events where published_at is null") for db in ("session_db", "allocation_db", "grid_db")}
+        return lost == 0 and not any(unpub.values()), f"{lost} sessions without a charging.requested outbox row; unpublished outbox rows {unpub}"
+    return _db_check("INV-7 (DB) accepted requests are durable: session row <=> charging.requested outbox row; outboxes drain", f, retries=10, wait=3)
+
+
+def db_inv9(env: Env) -> CheckResult:
+    """No allocation CREATED decision may reference a reservation Grid does not have: the system never assumes capacity it was not granted."""
+    def f():
+        claimed = _ids("allocation_db", "select reservation_id::text from allocation_decisions where outcome = 'CREATED' and reservation_id is not null")
+        granted = _ids("grid_db", "select reservation_id::text from reservations")
+        ghost = claimed - granted
+        return not ghost, f"{len(claimed)} allocation decisions with a reservation, {len(ghost)} not known to Grid"
+    return _db_check("INV-9 (DB) every CREATED allocation references a reservation that Grid really granted", f)
+
+
+def db_r1_terminal_released(env: Env, grace_sec: int = 20) -> CheckResult:
+    """Terminal sessions (ended > grace_sec ago) must no longer hold an active reservation or claim (eventual release)."""
+    def f():
+        done = _ids("session_db", f"select session_id from charging_sessions where status in ('COMPLETED','FAILED','CANCELLED') and updated_at < now() - interval '{grace_sec} seconds'")
+        res = _ids("grid_db", "select session_id from reservations where status in ('HELD','CONFIRMED')") & done
+        clm = _ids("station_db", "select session_id from charger_claims where status in ('HELD','CONFIRMED')") & done
+        return not res and not clm, f"{len(done)} terminal sessions, {len(res)} still hold a reservation, {len(clm)} still hold a claim"
+    return _db_check("R-1 (DB) terminal sessions release their reservation and charger claim", f, retries=12, wait=5)
+
+
+def db_stuck_sessions(env: Env, older_than_sec: int = 1800) -> CheckResult:
+    def f():
+        n = _count("session_db", f"select count(*) from charging_sessions where status in ('REQUESTED','WAITING','RESERVED') and updated_at < now() - interval '{older_than_sec} seconds'")
+        return n == 0, f"{n} sessions stuck before CHARGING for more than {older_than_sec} s"
+    return _db_check("no session stuck in REQUESTED/WAITING/RESERVED", f)
+
+
+def real_suite(env: Env) -> list[CheckResult]:
+    """The invariant set for the REAL seven-service stack: authoritative database state first, then the public-API views."""
+    return [db_inv1(env), db_inv2(env), db_inv3(env), db_inv4(env), inv5_valid_transitions(env), db_inv6(env), db_inv7(env), db_inv9(env),
+            db_r1_terminal_released(env), claims_exclusive(env), incidents_not_duplicated(env), db_stuck_sessions(env)]
 
 
 def cross_service_suite(env: Env) -> list[CheckResult]:

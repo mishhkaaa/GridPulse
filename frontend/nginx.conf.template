@@ -1,0 +1,32 @@
+# Rendered by the nginx image's envsubst at start (GATEWAY_UPSTREAM, PROMETHEUS_UPSTREAM, SIM_UPSTREAM). The browser only talks to this origin.
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+
+  # Business API: the gateway is the ONLY backend the UI uses.
+  location /api/ {
+    proxy_pass http://${GATEWAY_UPSTREAM};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_read_timeout 30s;
+  }
+
+  # System Health screen: read-only Prometheus instant queries, nothing else of Prometheus is reachable.
+  location = /prom/api/v1/query {
+    limit_except GET { deny all; }
+    proxy_pass http://${PROMETHEUS_UPSTREAM}/api/v1/query;
+  }
+  location /prom/ { return 403; }
+
+  # Simulation control API (local runner with an allow-list; see simulator/gridpulse_sim/control.py).
+  location /sim/ {
+    rewrite ^/sim/(.*)$ /$1 break;
+    proxy_pass http://${SIM_UPSTREAM};
+  }
+
+  # Single-page app: unknown paths fall back to index.html; hashed assets are cacheable.
+  location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; try_files $uri =404; }
+  location / { try_files $uri /index.html; add_header Cache-Control "no-cache"; }
+}
