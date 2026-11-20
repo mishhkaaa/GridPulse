@@ -15,6 +15,7 @@ NOTE: the poison record is also dead-lettered by any other service that consumes
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -34,7 +35,7 @@ BOOT = "localhost:9092"
 
 
 def lag(group: str) -> int | None:
-    r = subprocess.run([DOCKER, "exec", "gridpulse-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
+    r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
                        capture_output=True, text=True, timeout=60)
     total, seen = 0, False
     for line in r.stdout.splitlines():

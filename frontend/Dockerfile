@@ -13,4 +13,4 @@ ENV GATEWAY_UPSTREAM=api-gateway:8080 \
     PROMETHEUS_UPSTREAM=prometheus:9090 \
     SIM_UPSTREAM=host.docker.internal:8099
 EXPOSE 80
-HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD wget -qO- http://localhost/ >/dev/null || exit 1
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1

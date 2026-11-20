@@ -1,0 +1,3 @@
+# Only the executable jar is copied into the image (see Dockerfile)
+*
+!target/*.jar

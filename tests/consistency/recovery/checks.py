@@ -10,6 +10,7 @@ Every check returns a CheckResult with an explicit ``status``:
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import time
@@ -20,7 +21,7 @@ import httpx
 
 DEFAULT_URLS = {"vehicle": "http://localhost:8081", "station": "http://localhost:8082", "grid": "http://localhost:8083", "allocation": "http://localhost:8084",
                 "session": "http://localhost:8085", "metering": "http://localhost:8086", "incident": "http://localhost:8087"}
-KAFKA_CONTAINER = "gridpulse-kafka-1"
+KAFKA_CONTAINER = os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1"
 TERMINAL = {"COMPLETED", "FAILED", "CANCELLED"}
 
 
@@ -255,7 +256,7 @@ def inv5_valid_transitions(env: Env) -> CheckResult:
 # ------------------------------------------------------------------ REAL-STACK invariants read from the authoritative per-service PostgreSQL databases
 # (final-completion phase 4). Read-only SELECTs through the Postgres container; nothing here writes. Numbering follows docs/architecture/05 (the repo's
 # INV-1..9); "R-1" is the extra liveness property "terminal sessions eventually release their reservation and claim".
-POSTGRES_CONTAINER = "gridpulse-postgres-1"
+POSTGRES_CONTAINER = os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1"
 
 
 def psql(db: str, sql: str, timeout: int = 60) -> str:

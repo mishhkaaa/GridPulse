@@ -35,7 +35,13 @@ public class LivenessService {
     private final Counter heartbeats;
     private final Counter redisErrors;
     private final Counter timeouts;
-    private final long startedAtMs = System.currentTimeMillis();
+    /**
+     * Start of the startup grace window. Initially the bean's construction time, then moved to the moment the service is READY to accept heartbeats
+     * ({@link #onReady()}): on a slow boot the web server can start accepting requests many seconds after this bean was created, and a grace that
+     * started at construction could be over before the first heartbeat could possibly arrive (found by the station-kill chaos run: a Station restart
+     * flapped every station OFFLINE although the documented guarantee is "one full heartbeat timeout after startup").
+     */
+    private volatile long graceStartMs = System.currentTimeMillis();
 
     public LivenessService(StringRedisTemplate redis, StationService stations, StationProperties props, MeterRegistry registry) {
         this.redis = redis;
@@ -46,7 +52,17 @@ public class LivenessService {
         this.timeouts = Counter.builder("gridpulse_heartbeat_timeouts_total").register(registry);
     }
 
-    long startedAtMs() { return startedAtMs; }
+    long startedAtMs() { return graceStartMs; }
+
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    void onReady() {
+        markReady(System.currentTimeMillis());
+    }
+
+    /** The service is now able to receive heartbeats: the grace window starts here. Package-visible for deterministic tests. */
+    void markReady(long nowMs) {
+        graceStartMs = nowMs;
+    }
 
     /** Records a heartbeat. Redis failure is swallowed (soft dependency): the caller still gets 204. */
     public boolean touch(UUID stationId) {
@@ -73,7 +89,7 @@ public class LivenessService {
 
     /** One detector pass at the given clock reading (epoch ms); package-visible for deterministic tests. */
     int detectOnce(long nowMs) {
-        if (nowMs - startedAtMs < props.heartbeatTimeoutSec() * 1000L) {
+        if (nowMs - graceStartMs < props.heartbeatTimeoutSec() * 1000L) {
             return 0; // startup grace: stations must get one full timeout to reach this (new) process with a heartbeat
         }
         List<UUID> online = stations.onlineStationIds();

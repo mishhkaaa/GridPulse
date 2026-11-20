@@ -1,6 +1,7 @@
 # Rendered by the nginx image's envsubst at start (GATEWAY_UPSTREAM, PROMETHEUS_UPSTREAM, SIM_UPSTREAM). The browser only talks to this origin.
 server {
   listen 80;
+  listen [::]:80;
   server_name _;
   root /usr/share/nginx/html;
   index index.html;

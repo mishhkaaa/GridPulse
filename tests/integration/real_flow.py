@@ -49,7 +49,7 @@ def get(svc, path, **params):
 
 
 def psql(db: str, sql: str) -> str:
-    r = subprocess.run([DOCKER, "exec", "gridpulse-postgres-1", "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=30)
     return r.stdout.strip() if r.returncode == 0 else f"ERR:{r.stderr.strip()[:120]}"
 
 
@@ -236,7 +236,7 @@ def main() -> int:
     dlq = {}
     for t in TOPICS + ["telemetry.raw", "metering.progress"]:
         name = f"gridpulse.{t}.v1.dlq" if "." in t else f"gridpulse.{t}.events.v1.dlq"
-        r = subprocess.run([DOCKER, "exec", "gridpulse-kafka-1", "/opt/kafka/bin/kafka-get-offsets.sh", "--bootstrap-server", "kafka:19092", "--topic", name], capture_output=True, text=True, timeout=240,
+        r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", "/opt/kafka/bin/kafka-get-offsets.sh", "--bootstrap-server", "kafka:19092", "--topic", name], capture_output=True, text=True, timeout=240,
                            env={**os.environ, "MSYS_NO_PATHCONV": "1"})
         dlq[name] = sum(int(l.split(":")[-1]) for l in r.stdout.splitlines() if l.count(":") >= 2)
     print("   DLQ end offsets (cumulative, includes earlier runs):", {k.split('.')[1]: v for k, v in dlq.items() if v})

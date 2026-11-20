@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -35,7 +36,7 @@ PROM_QUERIES = {
     "cumulativeHttpP95Millis": "gridpulse_sim_http_latency_p95_ms",
     "activeSessions": "gridpulse_sim_active_sessions",
 }
-CONTAINERS = ("gridpulse-postgres-1", "gridpulse-redis-1", "gridpulse-kafka-1")
+CONTAINERS = (os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-redis-1", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1")
 DATABASES = ("vehicle_db", "station_db", "metering_db", "incident_db")
 GROUPS = ("station-service", "metering-service", "incident-recovery-service")
 
@@ -86,7 +87,7 @@ def database_sizes() -> dict:
     result = {}
     for db in DATABASES:
         try:
-            p = subprocess.run(["docker", "exec", "gridpulse-postgres-1", "psql", "-U", "postgres", "-d", db,
+            p = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", db,
                                 "-A", "-t", "-F", "|", "-c", sql], capture_output=True, text=True, timeout=30)
             if p.returncode:
                 result[db] = {"status": "PENDING", "error": p.stderr.strip()}
@@ -123,7 +124,7 @@ def kafka_group_lags() -> dict:
     result = {}
     for group in GROUPS:
         try:
-            p = subprocess.run(["docker", "exec", "gridpulse-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh",
+            p = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh",
                                 "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
                                capture_output=True, text=True, timeout=30)
             if p.returncode:

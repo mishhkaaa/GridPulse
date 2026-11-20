@@ -16,4 +16,4 @@ case "$group" in
     if [ "$allow" != 1 ]; then echo "Refusing protected service group: $group (requires --allow-service-group)" >&2; exit 2; fi;;
 esac
 export MSYS_NO_PATHCONV=1
-exec docker exec gridpulse-kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:19092 --group "$group" --topic "$topic" --reset-offsets "--to-$target" "$mode"
+exec docker exec ${GRIDPULSE_PROJECT:-gridpulse}-kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:19092 --group "$group" --topic "$topic" --reset-offsets "--to-$target" "$mode"

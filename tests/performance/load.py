@@ -23,6 +23,7 @@ import argparse
 import asyncio
 import csv
 import json
+import os
 import math
 import platform
 import random
@@ -65,25 +66,38 @@ def api_post(c: httpx.Client, path: str, body: dict) -> dict:
     return r.json()
 
 
+PRESETS = {   # vehicles, stations, chargers per station, feeder kW  (small = functional smoke, medium = load/spike, high = stress/soak)
+    "small": (20, 3, 2, 500.0),
+    "medium": (300, 15, 4, 5000.0),
+    "high": (3000, 25, 4, 20000.0),
+}
+
+
 def cmd_fixture(a) -> int:
+    """Deterministic fixture: names and attributes derive from --seed only (same seed + preset = the same fixture content)."""
     RESULTS.mkdir(parents=True, exist_ok=True)
-    tag = uuid.uuid4().hex[:5]
+    nv, ns, nc, kw = PRESETS[a.preset] if a.preset else (a.vehicles, a.stations, a.chargers, a.feeder_kw)
+    rng = random.Random(a.seed)
+    tag = f"S{a.seed}"
     c = httpx.Client(timeout=60.0)
-    feeder = api_post(c, "/api/v1/feeders", {"name": f"Perf Feeder {tag}", "capacityKw": a.feeder_kw})
+    feeder = api_post(c, "/api/v1/feeders", {"name": f"Perf Feeder {tag}", "capacityKw": kw})
     stations = []
-    for i in range(a.stations):
+    for i in range(ns):
         st = api_post(c, "/api/v1/stations", {"name": f"Perf Station {tag}-{i:02d}", "feederId": feeder["feederId"],
-                                              "chargers": [{"maxPowerKw": 22 if j % 2 == 0 else 11, "connectorType": "CCS2" if j % 2 == 0 else "TYPE2"} for j in range(a.chargers)]})
+                                              "chargers": [{"maxPowerKw": 22 if j % 2 == 0 else 11, "connectorType": "CCS2" if j % 2 == 0 else "TYPE2"} for j in range(nc)]})
         c.post(f"{GW}/api/v1/stations/{st['stationId']}/heartbeat")
         stations.append(st["stationId"])
     vehicles = []
-    for i in range(a.vehicles):
-        v = api_post(c, "/api/v1/vehicles", {"registrationNumber": f"PF-{tag}-{i:04d}", "batteryCapacityKwh": 60, "maxChargePowerKw": 11, "connectorType": "CCS2" if i % 2 == 0 else "TYPE2", "priorityClass": "STANDARD"})
+    for i in range(nv):
+        battery = rng.choice([40, 50, 60, 75, 82])
+        v = api_post(c, "/api/v1/vehicles", {"registrationNumber": f"PF-{tag}-{i:04d}", "batteryCapacityKwh": battery, "maxChargePowerKw": 11 if rng.random() < 0.7 else 22,
+                                             "connectorType": "CCS2" if i % 2 == 0 else "TYPE2", "priorityClass": rng.choices(["STANDARD", "PRIORITY", "EMERGENCY"], [0.9, 0.08, 0.02])[0]})
         vehicles.append(v["vehicleId"])
         if i % 100 == 99:
             time.sleep(1.5)   # stay below the gateway's per-client rate limit
-    FIXTURE.write_text(json.dumps({"tag": tag, "createdAt": UTC().isoformat(), "feederId": feeder["feederId"], "stations": stations, "vehicles": vehicles, "chargers": a.stations * a.chargers, "feederKw": a.feeder_kw}, indent=2))
-    print(f"fixture {tag}: {len(vehicles)} vehicles, {len(stations)} stations x {a.chargers} chargers, feeder {a.feeder_kw} kW -> {FIXTURE}")
+    FIXTURE.write_text(json.dumps({"tag": tag, "seed": a.seed, "preset": a.preset, "createdAt": UTC().isoformat(), "feederId": feeder["feederId"], "stations": stations, "vehicles": vehicles,
+                                   "chargers": ns * nc, "feederKw": kw}, indent=2))
+    print(f"fixture {tag} ({a.preset or 'custom'}): {len(vehicles)} vehicles, {len(stations)} stations x {nc} chargers, feeder {kw} kW -> {FIXTURE}")
     time.sleep(8)   # read models (Allocation) learn the new entities from events
     return 0
 
@@ -357,7 +371,7 @@ def peak(samples: list[dict], prefix: str) -> dict:
 
 
 def psql(sql: str) -> str:
-    r = subprocess.run(["docker", "exec", "gridpulse-postgres-1", "psql", "-U", "postgres", "-d", "session_db", "-Atc", sql], capture_output=True, text=True, timeout=120)
+    r = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", "session_db", "-Atc", sql], capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
         raise RuntimeError(r.stderr[:200])
     return r.stdout.strip()
@@ -477,6 +491,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fixture")
+    f.add_argument("--preset", choices=sorted(PRESETS), help="small | medium | high (overrides --vehicles/--stations/--chargers/--feeder-kw)")
+    f.add_argument("--seed", type=int, default=1)
     f.add_argument("--vehicles", type=int, default=500)
     f.add_argument("--stations", type=int, default=25)
     f.add_argument("--chargers", type=int, default=4)
