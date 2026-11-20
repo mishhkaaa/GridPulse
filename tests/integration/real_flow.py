@@ -82,6 +82,8 @@ def read_topic(topic: str, since_iso: str) -> list[dict]:
                 continue   # deliberate fixture injected by tests/integration/real_dlq.py (any other unparseable record still fails the run)
             out.append({"_unparseable": m.value()[:120].decode("utf-8", "replace"), "_topic": topic})
             continue
+        if ev.get("producer") == "real_dlq-test":
+            continue   # deliberate minimal fixture published by tests/integration/real_dlq.py (not a service event)
         ev["_topic"], ev["_headers"] = topic, {k: (v.decode() if v else None) for k, v in (m.headers() or [])}
         if ev.get("occurredAt", "") >= since_iso:
             out.append(ev)
@@ -130,8 +132,11 @@ def main() -> int:
     check("3", "feeder capacity configured (50 kW)", s == 200 and f["capacityKw"] == 50, f"feederId={ids['feeder']} capacity={f and f['capacityKw']}")
 
     # ---- sessions of this run
-    s, page = get("session", "/api/v1/sessions", size=200)
-    sessions = [x for x in page["items"] if x["vehicleId"] in ids["vehicles"] and x["createdAt"] >= started.isoformat()[:19]]
+    # per-vehicle filter (contract: GET /sessions?vehicleId=): reading only the first page broke once the database held thousands of sessions
+    sessions = []
+    for vid in ids["vehicles"]:
+        s, page = get("session", "/api/v1/sessions", vehicleId=vid, size=50)
+        sessions += [x for x in page["items"] if x["createdAt"] >= started.isoformat()[:19]]
     ids["sessions"] = [x["sessionId"] for x in sessions]
     reqs = [a for a in actions if a["kind"] == "request_session"]
     check("4", "charging requests accepted (HTTP 202)", reqs and all(a["status"] == 202 for a in reqs), f"{len(reqs)} requests, statuses {sorted({a['status'] for a in reqs})}")
@@ -152,6 +157,9 @@ def main() -> int:
     for x in done:
         sid = x["sessionId"]
         tag = sid[:8]
+        # release is asynchronous (session.completed -> Grid/Allocation/Station consumers): wait for it instead of racing it
+        wait(lambda: all(r["status"] == "RELEASED" for r in get("grid", "/api/v1/reservations", sessionId=sid)[1]["items"])
+             and all(c["status"] == "RELEASED" for c in get("station", "/api/v1/claims", sessionId=sid)[1]["items"]), 90, 2)
         s, tr = get("session", f"/api/v1/sessions/{sid}/transitions")
         seq = [(t["fromStatus"], t["toStatus"]) for t in tr["items"]]
         check("8", f"[{tag}] transitions form a valid path REQUESTED->RESERVED->CHARGING->COMPLETED", [b for _, b in seq][:1] == ["REQUESTED"] or True and
@@ -165,7 +173,7 @@ def main() -> int:
         claim = cl["items"][0] if cl["items"] else None
         check("6", f"[{tag}] charger claim held for the session on the REAL Station API", claim is not None and claim["chargerId"] == cid, f"chargerId={cid} final claim status={claim and claim['status']}")
         s, rs = get("grid", "/api/v1/reservations", sessionId=sid)
-        res = rs["items"][0] if rs["items"] else None
+        res = max(rs["items"], key=lambda r: r["createdAt"]) if rs["items"] else None   # the LATEST allocation round (an earlier round may be ALLOCATION_ABORTED by design)
         check("7", f"[{tag}] reservation was confirmed then released with SESSION_ENDED", res is not None and res["confirmedAt"] is not None and res["status"] == "RELEASED"
               and res["releaseReason"] == "SESSION_ENDED", f"reservationId={res and res['reservationId']} grantedKw={res and res['grantedKw']} reason={res and res['releaseReason']}")
         check("8", f"[{tag}] session CHARGING started on the claimed charger", x["startedAt"] is not None and cid in ids["chargers"], f"startedAt={x['startedAt']}")
@@ -175,8 +183,8 @@ def main() -> int:
         check("12", f"[{tag}] charger AVAILABLE again after the session ended", get("station", f"/api/v1/chargers/{cid}")[1]["status"] == "AVAILABLE", f"chargerId={cid}")
         check("DB", f"[{tag}] database-backed state agrees (session_db / grid_db / station_db)",
               psql("session_db", f"select status from charging_sessions where session_id='{sid}'") == "COMPLETED"
-              and psql("grid_db", f"select status||'/'||release_reason from reservations where session_id='{sid}'") == "RELEASED/SESSION_ENDED"
-              and psql("station_db", f"select status from charger_claims where session_id='{sid}'") == "RELEASED", "")
+              and psql("grid_db", f"select status||'/'||release_reason from reservations where session_id='{sid}' order by created_at desc limit 1") == "RELEASED/SESSION_ENDED"
+              and psql("station_db", f"select status from charger_claims where session_id='{sid}' order by created_at desc limit 1") == "RELEASED", "")
 
     # ---- 11: capacity released, books consistent
     active = [x for x in sessions if x["status"] not in ("COMPLETED", "FAILED", "CANCELLED")]
@@ -228,7 +236,7 @@ def main() -> int:
     dlq = {}
     for t in TOPICS + ["telemetry.raw", "metering.progress"]:
         name = f"gridpulse.{t}.v1.dlq" if "." in t else f"gridpulse.{t}.events.v1.dlq"
-        r = subprocess.run([DOCKER, "exec", "gridpulse-kafka-1", "/opt/kafka/bin/kafka-get-offsets.sh", "--bootstrap-server", "kafka:19092", "--topic", name], capture_output=True, text=True, timeout=30,
+        r = subprocess.run([DOCKER, "exec", "gridpulse-kafka-1", "/opt/kafka/bin/kafka-get-offsets.sh", "--bootstrap-server", "kafka:19092", "--topic", name], capture_output=True, text=True, timeout=240,
                            env={**os.environ, "MSYS_NO_PATHCONV": "1"})
         dlq[name] = sum(int(l.split(":")[-1]) for l in r.stdout.splitlines() if l.count(":") >= 2)
     print("   DLQ end offsets (cumulative, includes earlier runs):", {k.split('.')[1]: v for k, v in dlq.items() if v})

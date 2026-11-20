@@ -51,6 +51,10 @@ def lag_total() -> int | None:
     return total
 
 
+EVENT_IDS: list[str] = []
+SCOPE_IDS: set[str] = set()
+
+
 def snapshot(session_ids: list[str], feeder: str) -> dict:
     snap: dict = {"sessions": {}, "outbox": {}, "processed": {}}
     for sid in session_ids:
@@ -67,10 +71,16 @@ def snapshot(session_ids: list[str], feeder: str) -> dict:
     snap["feeder"] = http.get(f"{U['grid']}/api/v1/feeders/{feeder}").json()
     snap["feeder"] = {k: snap["feeder"][k] for k in ("capacityKw", "committedKw", "version")}
     for db in DBS:
-        snap["outbox"][db] = psql(db, "select count(*) from outbox_events")
+        run_ids = "|".join(sorted(set(session_ids) | SCOPE_IDS))   # outbox rows about THIS run's entities (global counts also move with unrelated activity)
+        snap["outbox"][db] = psql(db, f"select count(*) from outbox_events where payload::text ~ '({run_ids})'")
+    # Scoped to what duplicates could affect. Global totals (all processed_events rows, all incidents) also move with unrelated background activity
+    # (heartbeat timeouts of earlier fixtures, timers), which made them flaky on a system that is not quiescent.
+    ids_sql = ",".join(f"'{i}'" for i in EVENT_IDS) or "'00000000-0000-0000-0000-000000000000'"
     for db in ("grid_db", "allocation_db", "session_db", "station_db", "incident_db", "metering_db"):
-        snap["processed"][db] = psql(db, "select count(*) from processed_events")
-    snap["incidents"] = http.get(f"{U['incident']}/api/v1/incidents", params={"size": 200}).json()["totalItems"]
+        snap["processed"][db] = psql(db, f"select count(*) from processed_events where event_id in ({ids_sql})")
+    scope = set(session_ids) | SCOPE_IDS
+    items = http.get(f"{U['incident']}/api/v1/incidents", params={"size": 200}).json()["items"]
+    snap["incidents"] = sorted((i["incidentId"], i["status"]) for i in items if i["subjectId"] in scope)
     return snap
 
 
@@ -105,6 +115,8 @@ def main() -> int:
     for *_, et in msgs:
         by_type[et] = by_type.get(et, 0) + 1
     print("events to re-deliver:", by_type)
+    EVENT_IDS.extend(json.loads(v)["eventId"] for _, _, v, _ in msgs)
+    SCOPE_IDS.update([ev["ids"]["station"], feeder, *ev["ids"]["vehicles"], *ev["ids"].get("chargers", [])])
     must = {"allocation.created", "charging.started", "charging.completed", "grid.reservation.released", "charging.requested"}
     checks = [{"check": "run events found for the P1 flows", "status": "PASS" if must <= set(by_type) else "FAIL", "detail": str(sorted(set(by_type)))}]
 

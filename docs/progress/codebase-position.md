@@ -1,5 +1,8 @@
 # GridPulse - Codebase Position (post-merge snapshot)
 
+> **HISTORICAL SNAPSHOT - superseded.** The current state of the whole project is in [docs/final/PROJECT-COMPLETION-REPORT.md](../final/PROJECT-COMPLETION-REPORT.md) and [final-completion-status.md](final-completion-status.md). This file is kept as a record of how the project looked on the date it describes; statements below about missing services, stubs, unavailable Boot 4.0.9 or unwritten components are **no longer true**.
+
+
 _Snapshot of `main` at commit `3a0abc1` (merge of `dev/person2` and `feature/p1-grid-allocation-session-core`). Written 2026-11-18._
 
 **How to read the evidence labels used throughout**

@@ -1,5 +1,8 @@
 # Project Status
 
+> **HISTORICAL SNAPSHOT - superseded.** The current state of the whole project is in [docs/final/PROJECT-COMPLETION-REPORT.md](../final/PROJECT-COMPLETION-REPORT.md) and [final-completion-status.md](final-completion-status.md). This file is kept as a record of how the project looked on the date it describes; statements below about missing services, stubs, unavailable Boot 4.0.9 or unwritten components are **no longer true**.
+
+
 ## 2026-11-14 update
 
 The initialization snapshot below is historical. Person 2's four services, messaging, simulator and local recovery tooling now exist and run against Person 1 stubs. See [Person 2 status](person2-status.md) for commands and results. Real Person 1 service integration, gateway and enabled Eureka are not verified. Local chaos experiments have run, but no load or soak performance claims are available. The shared CI additions are drafted locally and have not run on GitHub.
