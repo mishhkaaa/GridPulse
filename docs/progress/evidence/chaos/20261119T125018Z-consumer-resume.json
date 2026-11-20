@@ -1,0 +1,53 @@
+{
+  "scenario": "consumer-resume",
+  "startedAt": "2026-11-19T12:50:18.702Z",
+  "finishedAt": "2026-11-19T12:51:10.224Z",
+  "faultDurationSec": 0,
+  "environment": "isolated local stack: Person 2 services + Person 1 REAL services",
+  "passed": true,
+  "timeline": {
+    "start": "2026-11-19T12:50:18.702Z",
+    "consumer_crashed": "2026-11-19T12:50:21.187Z",
+    "end": "2026-11-19T12:51:10.224Z"
+  },
+  "metrics": {},
+  "notes": [],
+  "error": null,
+  "counts": {
+    "passed": 4,
+    "failed": 0,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "consumer crashed with part of the stream still unprocessed",
+      "status": "PASS",
+      "detail": "1050/3000 processed before crash",
+      "verified_against": "kafka",
+      "extra": {}
+    },
+    {
+      "name": "restarted consumer finished the stream: every message was processed at least once (no loss)",
+      "status": "PASS",
+      "detail": "3000/3000 distinct, 1050 seen before the crash",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "re-delivery after the crash is bounded by the commit interval (at-least-once, not unbounded replay)",
+      "status": "PASS",
+      "detail": "50 duplicates (limit 350)",
+      "verified_against": "kafka",
+      "extra": {
+        "duplicates": 50
+      }
+    },
+    {
+      "name": "per-partition order preserved on first delivery",
+      "status": "PASS",
+      "detail": "",
+      "verified_against": "kafka",
+      "extra": {}
+    }
+  ]
+}

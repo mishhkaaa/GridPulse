@@ -1,0 +1,64 @@
+{
+  "passed": true,
+  "at": "2026-11-19T17:31:13.860Z",
+  "ui": "http://localhost:5173",
+  "gateway": "http://localhost:8080",
+  "browser": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "checks": [
+    {
+      "check": "Overview: registered vehicles equals the gateway API total",
+      "status": "PASS",
+      "detail": "ui=106 api=106"
+    },
+    {
+      "check": "Overview: total grid capacity equals the sum of the feeders",
+      "status": "PASS",
+      "detail": "ui=1150 kW api=1150 kW"
+    },
+    {
+      "check": "Vehicles: the success banner appears only after the server answered, and names the real vehicle id",
+      "status": "PASS",
+      "detail": "Registered E2E-MWNTT0QL as 4e7b45ca-5119-44fc-a087-ca24b39e7c5f"
+    },
+    {
+      "check": "Vehicles: the vehicle exists in the real Vehicle service",
+      "status": "PASS",
+      "detail": "4e7b45ca-5119-44fc-a087-ca24b39e7c5f"
+    },
+    {
+      "check": "Vehicles: a duplicate registration is shown as an error (no fake success)",
+      "status": "PASS",
+      "detail": "Conflict (CONFLICT, HTTP 409): resource already exists or violates a uniqueness rule"
+    },
+    {
+      "check": "Charging stations: renders",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "Grid management: renders",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "Charging sessions: renders",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "Incidents: renders",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "System health: renders",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "no uncaught runtime errors in the browser",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "scenario": "incident-kill",
+  "startedAt": "2026-11-19T12:45:18.601Z",
+  "finishedAt": "2026-11-19T12:47:07.393Z",
+  "faultDurationSec": 45,
+  "environment": "isolated local stack: Person 2 services + Person 1 REAL services",
+  "passed": true,
+  "timeline": {
+    "start": "2026-11-19T12:45:18.601Z",
+    "traffic_setup_done": "2026-11-19T12:45:22.671Z",
+    "incident_killed": "2026-11-19T12:45:32.340Z",
+    "incident_restart_requested": "2026-11-19T12:46:17.340Z",
+    "incident_healthy": "2026-11-19T12:46:50.814Z",
+    "traffic_finished": "2026-11-19T12:46:50.830Z",
+    "end": "2026-11-19T12:47:07.393Z"
+  },
+  "metrics": {},
+  "notes": [],
+  "error": null,
+  "counts": {
+    "passed": 6,
+    "failed": 0,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "incident is healthy again after restart",
+      "status": "PASS",
+      "detail": "33.5 s from restart request",
+      "verified_against": "p2",
+      "extra": {
+        "recoverySec": 33.47
+      }
+    },
+    {
+      "name": "the outage that happened while Incident was down was detected after restart and resolved",
+      "status": "PASS",
+      "detail": "",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "exactly one incident for the outage (no duplicates from replay)",
+      "status": "PASS",
+      "detail": "1",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "recovery time reflects the real outage, not the moment of replay",
+      "status": "PASS",
+      "detail": "incident 8.946 s vs station events 8.9 s",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "incident events for dcddbf1b published once each",
+      "status": "PASS",
+      "detail": "created 2, resolved 1",
+      "verified_against": "kafka",
+      "extra": {}
+    },
+    {
+      "name": "no duplicate unresolved incidents per (type, subject)",
+      "status": "PASS",
+      "detail": "38 unresolved, 0 duplicated",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}

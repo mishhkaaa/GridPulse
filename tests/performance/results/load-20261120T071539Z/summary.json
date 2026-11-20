@@ -1,0 +1,109 @@
+{
+  "experiment": "load",
+  "finishedAt": "2026-11-20T07:15:39.856392+00:00",
+  "params": {
+    "rates": [
+      8.0
+    ],
+    "stepSec": 30.0
+  },
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.7",
+    "machine": {
+      "ramGb": 15.6,
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+      "logicalCpus": 12
+    },
+    "note": "ALL seven services, the gateway, PostgreSQL, Kafka, Redis, Prometheus, Tempo, Grafana and the load driver share ONE laptop; JVMs run with -Xmx384m. Numbers describe this environment, not a production deployment."
+  },
+  "fixture": {
+    "tag": "04b78",
+    "chargers": 80,
+    "feederKw": 5000.0,
+    "vehicles": 700
+  },
+  "steps": [
+    {
+      "step": "load-8rps",
+      "offeredRps": 8.0,
+      "seconds": 30.0,
+      "issued": 240,
+      "accepted202": 240,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 7.81,
+      "p50ms": 717.3833000124432,
+      "p95ms": 1370.6940000411123,
+      "p99ms": 1598.5519000096247,
+      "maxMs": 1768.142499960959,
+      "codes": {
+        "202": 240
+      },
+      "startedAt": 1795158713.4239197,
+      "endedAt": 1795158744.1508543
+    }
+  ],
+  "sessionsAccepted": 240,
+  "reachedCharging": 4,
+  "timeToChargingSec": {
+    "p50": 169.52,
+    "p95": 202.86,
+    "p99": 207.21,
+    "max": 208.3
+  },
+  "finalStates": {
+    "CHARGING": 3,
+    "PAUSED": 1,
+    "REQUESTED": 188,
+    "WAITING": 48
+  },
+  "peakCpu": {
+    "allocation": 0.061,
+    "api-gateway": 0.0401,
+    "charging-session": 0.0367,
+    "discovery-server": 0.0128,
+    "grid-capacity": 0.0516,
+    "incident-recovery": 0.0463,
+    "metering": 0.0399,
+    "station": 0.0561,
+    "vehicle": 0.0232
+  },
+  "peakLag": {
+    "allocation": 21.0,
+    "charging-session": 51.0,
+    "grid-capacity": 22.0,
+    "incident-recovery": 22.0,
+    "metering": 0,
+    "station": 14.0
+  },
+  "peakOutbox": {
+    "allocation": 24.0,
+    "charging-session": 44.0,
+    "grid-capacity": 0,
+    "incident-recovery": 3.0,
+    "metering": 0,
+    "station": 3.0,
+    "vehicle": 0
+  },
+  "peakHikariActive": {
+    "allocation": 4.0,
+    "charging-session": 6.0,
+    "grid-capacity": 2.0,
+    "incident-recovery": 2.0,
+    "metering": 1.0,
+    "station": 5.0,
+    "vehicle": 1.0
+  },
+  "peakHikariPending": {
+    "allocation": 0,
+    "charging-session": 0,
+    "grid-capacity": 0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 0,
+    "vehicle": 0
+  },
+  "peakAllocQueue": 55.0,
+  "kafkaDrainAfterLoadSec": null
+}

@@ -1,0 +1,127 @@
+{
+  "scenario": "metering-kill",
+  "startedAt": "2026-11-19T12:39:45.800Z",
+  "finishedAt": "2026-11-19T12:44:53.371Z",
+  "faultDurationSec": 20,
+  "environment": "isolated local stack: Person 2 services + Person 1 REAL services",
+  "passed": false,
+  "timeline": {
+    "start": "2026-11-19T12:39:45.800Z",
+    "traffic_setup_done": "2026-11-19T12:39:48.847Z",
+    "metering_killed": "2026-11-19T12:40:32.664Z",
+    "metering_restart_requested": "2026-11-19T12:40:56.593Z",
+    "metering_healthy": "2026-11-19T12:41:40.460Z",
+    "traffic_finished": "2026-11-19T12:44:43.595Z",
+    "end": "2026-11-19T12:44:53.371Z"
+  },
+  "metrics": {},
+  "notes": [],
+  "error": null,
+  "counts": {
+    "passed": 11,
+    "failed": 2,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "telemetry accumulates in Kafka while Metering is down (backpressure is visible as consumer lag)",
+      "status": "FAIL",
+      "detail": "lag 9",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "no session completes while Metering is down (completion needs progress events)",
+      "status": "PASS",
+      "detail": "0 completed during outage",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "metering is healthy again after restart",
+      "status": "PASS",
+      "detail": "43.9 s from restart request",
+      "verified_against": "p2",
+      "extra": {
+        "recoverySec": 43.87
+      }
+    },
+    {
+      "name": "consumer resumed from committed offsets and drained the backlog",
+      "status": "PASS",
+      "detail": "3.1 s to lag 0 (last 0)",
+      "verified_against": "p2",
+      "extra": {
+        "drainSec": 3.13
+      }
+    },
+    {
+      "name": "telemetry accounting: sent = stored + duplicates + dead-lettered (nothing silently lost)",
+      "status": "FAIL",
+      "detail": "sent 0, stored 78, duplicates 0, invalid 0",
+      "verified_against": "p2",
+      "extra": {
+        "sent": 0,
+        "stored": 78,
+        "duplicates": 0,
+        "invalid": 0
+      }
+    },
+    {
+      "name": "meter readings of 9c5b0bd0: (sessionId, seq) unique, energy cumulative and non-decreasing",
+      "status": "PASS",
+      "detail": "22 readings, 0 duplicate seq",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "delivered energy of 9c5b0bd0 equals max(cumulative), not a sum",
+      "status": "PASS",
+      "detail": "summary 1.215 vs max reading 1.215; count 22 vs 22",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "meter readings of bca64e58: (sessionId, seq) unique, energy cumulative and non-decreasing",
+      "status": "PASS",
+      "detail": "24 readings, 0 duplicate seq",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "delivered energy of bca64e58 equals max(cumulative), not a sum",
+      "status": "PASS",
+      "detail": "summary 1.3104 vs max reading 1.3104; count 24 vs 24",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "meter readings of 72fdb719: (sessionId, seq) unique, energy cumulative and non-decreasing",
+      "status": "PASS",
+      "detail": "24 readings, 0 duplicate seq",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "delivered energy of 72fdb719 equals max(cumulative), not a sum",
+      "status": "PASS",
+      "detail": "summary 1.2707 vs max reading 1.2707; count 24 vs 24",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "completions resumed after recovery",
+      "status": "PASS",
+      "detail": "0 -> 3 completed",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "INV-3 at most one active claim per charger and per session",
+      "status": "PASS",
+      "detail": "3 active claims, 0 violations",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}

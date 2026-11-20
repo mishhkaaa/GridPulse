@@ -356,14 +356,26 @@ def peak(samples: list[dict], prefix: str) -> dict:
     return {c.split(".", 1)[1]: max((r.get(c) or 0) for r in samples) for c in cols}
 
 
+def psql(sql: str) -> str:
+    r = subprocess.run(["docker", "exec", "gridpulse-postgres-1", "psql", "-U", "postgres", "-d", "session_db", "-Atc", sql], capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr[:200])
+    return r.stdout.strip()
+
+
 def collect_extra(fx: dict, steps: list[Step], samples: list[dict]) -> dict:
-    ids = [i for s in steps for i in s.sessions]
-    c = httpx.Client(timeout=60.0)
-    timings = session_timings(c, ids)
-    t = sorted(timings.values())
-    q = lambda p: round(t[min(len(t) - 1, int(p * len(t)))], 2) if t else None  # noqa: E731
-    return {"sessionsAccepted": len(ids), "reachedCharging": len(timings), "timeToChargingSec": {"p50": q(0.5), "p95": q(0.95), "p99": q(0.99), "max": round(t[-1], 2) if t else None},
-            "finalStates": final_state(c, ids), "peakCpu": peak(samples, "cpu."), "peakLag": peak(samples, "lag."), "peakOutbox": peak(samples, "outbox."), "peakHikariActive": peak(samples, "hikariActive."),
+    """Outcome of the asynchronous pipeline, read from the authoritative Session database for the sessions created during the experiment
+    (time window, this driver is the only client). The list API is not used: with thousands of rows it times out, which is itself a finding."""
+    t0 = datetime.fromtimestamp(min(s.started for s in steps), timezone.utc).isoformat()
+    t1 = datetime.fromtimestamp(max(s.ended for s in steps), timezone.utc).isoformat()
+    where = f"created_at between '{t0}' and '{t1}'"
+    states = {r.split("|")[0]: int(r.split("|")[1]) for r in psql(f"select status, count(*) from charging_sessions where {where} group by 1").splitlines() if r}
+    ttc = psql(f"select count(*), percentile_cont(0.5) within group (order by extract(epoch from started_at - created_at)), percentile_cont(0.95) within group (order by extract(epoch from started_at - created_at)), "
+               f"percentile_cont(0.99) within group (order by extract(epoch from started_at - created_at)), max(extract(epoch from started_at - created_at)) from charging_sessions where {where} and started_at is not null").split("|")
+    n, p50, p95, p99, mx = (float(x) if x else None for x in ttc)
+    rnd = lambda v: round(v, 2) if v is not None else None  # noqa: E731
+    return {"sessionsAccepted": sum(len(s.sessions) for s in steps), "reachedCharging": int(n or 0), "timeToChargingSec": {"p50": rnd(p50), "p95": rnd(p95), "p99": rnd(p99), "max": rnd(mx)},
+            "finalStates": states, "peakCpu": peak(samples, "cpu."), "peakLag": peak(samples, "lag."), "peakOutbox": peak(samples, "outbox."), "peakHikariActive": peak(samples, "hikariActive."),
             "peakHikariPending": peak(samples, "hikariPending."), "peakAllocQueue": max((r.get("allocQueue.all") or 0) for r in samples) if samples else None}
 
 
@@ -430,9 +442,11 @@ def cmd_stress(a) -> int:
 
     out = common(fx, lambda: asyncio.run(run_plan(fx, plan, stop_when)), "stress", {"rates": rates, "stepSec": a.step_sec, "sloP95Ms": a.slo_p95_ms, "sloErrorRate": a.slo_error_rate}, post_wait=10)
     s = json.loads((out / "summary.json").read_text())
-    sustainable = [st for st in s["steps"] if (st["p95ms"] or 1e9) <= a.slo_p95_ms and (st["errorRate"] or 1) <= a.slo_error_rate]
+    ok_step = lambda st: st["p95ms"] is not None and st["p95ms"] <= a.slo_p95_ms and st["errorRate"] is not None and st["errorRate"] <= a.slo_error_rate  # noqa: E731
+    sustainable = [st for st in s["steps"] if ok_step(st)]
     s["maxSustainableOfferedRps"] = max((st["offeredRps"] for st in sustainable), default=None)
-    first_bad = next((st for st in s["steps"] if st not in sustainable), None)
+    first_bad = next((st for st in s["steps"] if not ok_step(st)), None)
+    s["sloReached"] = first_bad is not None   # False = the SLO was never violated: the sweep did not find the limit
     s["firstSloViolation"] = {"step": first_bad["step"], "p95ms": first_bad["p95ms"], "errorRate": first_bad["errorRate"]} if first_bad else None
     (out / "summary.json").write_text(json.dumps(s, indent=2))
     print("max sustainable offered rate:", s["maxSustainableOfferedRps"], "req/s; first SLO violation:", s["firstSloViolation"])

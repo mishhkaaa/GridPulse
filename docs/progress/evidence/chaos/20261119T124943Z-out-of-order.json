@@ -1,0 +1,53 @@
+{
+  "scenario": "out-of-order",
+  "startedAt": "2026-11-19T12:49:43.593Z",
+  "finishedAt": "2026-11-19T12:49:53.737Z",
+  "faultDurationSec": 0,
+  "environment": "isolated local stack: Person 2 services + Person 1 REAL services",
+  "passed": true,
+  "timeline": {
+    "start": "2026-11-19T12:49:43.593Z",
+    "shuffled_readings_sent": "2026-11-19T12:49:45.547Z",
+    "end": "2026-11-19T12:49:53.737Z"
+  },
+  "metrics": {},
+  "notes": [
+    "syntheticSession=9e94cbdb-86c8-458e-b6a8-a3887ae4e8e9 charger=efaa9904-dd75-4956-9be6-c13af184fd33 feeder=5f9dc8f3-4602-40b9-ac0b-8bda4eab7d9e"
+  ],
+  "error": null,
+  "counts": {
+    "passed": 4,
+    "failed": 0,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "all 120 shuffled readings stored",
+      "status": "PASS",
+      "detail": "{'sessionId': '9e94cbdb-86c8-458e-b6a8-a3887ae4e8e9', 'deliveredEnergyKwh': 6.0, 'latestPowerKw': 7.0, 'latestSocPercent': 32.0, 'readingCount': 120, 'lastSeq': 120, 'gapCount': 0, 'lastMeasuredAt': '2026-11-19T12:51:44Z'}",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "latest values follow the highest seq, not arrival order",
+      "status": "PASS",
+      "detail": "{'sessionId': '9e94cbdb-86c8-458e-b6a8-a3887ae4e8e9', 'deliveredEnergyKwh': 6.0, 'latestPowerKw': 7.0, 'latestSocPercent': 32.0, 'readingCount': 120, 'lastSeq': 120, 'gapCount': 0, 'lastMeasuredAt': '2026-11-19T12:51:44Z'}",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "meter readings of 9e94cbdb: (sessionId, seq) unique, energy cumulative and non-decreasing",
+      "status": "PASS",
+      "detail": "120 readings, 0 duplicate seq",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "a stale (older) station.offline delivered after a newer station.online does not open an incident",
+      "status": "PASS",
+      "detail": "0 incident(s)",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}

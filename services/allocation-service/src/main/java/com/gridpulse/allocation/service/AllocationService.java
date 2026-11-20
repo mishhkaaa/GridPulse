@@ -58,6 +58,9 @@ public class AllocationService {
     @Value("${gridpulse.allocation.vehicle-unknown-grace-sec:60}")
     private long vehicleUnknownGraceSec;
 
+    @Value("${gridpulse.allocation.max-claim-attempts:25}")
+    private int maxClaimAttempts;
+
     @Value("${gridpulse.allocation.queue.batch-size:20}")
     private int queueBatchSize;
 
@@ -193,6 +196,12 @@ public class AllocationService {
         var candidates = req.getStationId() != null
                 ? chargerRepo.findAvailableByStation(req.getStationId())
                 : chargerRepo.findAvailable();
+        // The charger read model only knows station-level availability, not claims. Drop the chargers this service itself has already allocated: asking
+        // Station about them costs a REST round trip each, and under load that serial cost throttled the whole allocation pipeline (stress run).
+        var held = new java.util.HashSet<>(decisionRepo.findChargersHeldByActiveAllocations());
+        if (!held.isEmpty()) {
+            candidates = candidates.stream().filter(c -> !held.contains(c.getChargerId())).toList();
+        }
 
         // Compute proposal
         var proposal = algorithm.compute(vehicle, req.getInitialSoc(), req.getTargetSoc(),
@@ -208,7 +217,7 @@ public class AllocationService {
             return;
         }
 
-        // Try up to 3 charger candidates
+        // Try the candidate chargers in preference order (bounded by gridpulse.allocation.max-claim-attempts)
         var executed = executeReserveAndClaim(req, proposal, vehicle, candidates, policy, correlationId, causationId);
         allocationDurationTimer.record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
         if (!executed) {
@@ -221,11 +230,12 @@ public class AllocationService {
                                             List<com.gridpulse.allocation.domain.ChargerProfile> candidates,
                                             PolicyService.PolicySnapshot policy,
                                             UUID correlationId, UUID causationId) {
-        // Try up to 3 candidate chargers (S3 -> S2)
+        // Try candidate chargers (S3 -> S2). The read model does not know which chargers are claimed right now, so under load the best few are
+        // always taken: trying only 3 sent every later request to the slow retry queue although dozens of chargers were free (found by the stress run).
         var triedChargers = new java.util.HashSet<UUID>();
         int candidateCount = 0;
 
-        while (candidateCount < 3) {
+        while (candidateCount < maxClaimAttempts) {
             var chargerId = proposal.chargerId();
             if (triedChargers.contains(chargerId)) break;
             triedChargers.add(chargerId);

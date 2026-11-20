@@ -1,0 +1,126 @@
+{
+  "scenario": "station-kill",
+  "startedAt": "2026-11-19T12:34:27.669Z",
+  "finishedAt": "2026-11-19T12:39:20.364Z",
+  "faultDurationSec": 20,
+  "environment": "isolated local stack: Person 2 services + Person 1 REAL services",
+  "passed": false,
+  "timeline": {
+    "start": "2026-11-19T12:34:27.669Z",
+    "traffic_setup_done": "2026-11-19T12:34:31.217Z",
+    "station_killed": "2026-11-19T12:34:52.022Z",
+    "station_restart_requested": "2026-11-19T12:35:15.546Z",
+    "station_healthy": "2026-11-19T12:35:53.900Z",
+    "traffic_finished": "2026-11-19T12:39:12.247Z",
+    "recoveryAfterRestartSec": "236.8",
+    "end": "2026-11-19T12:39:20.364Z"
+  },
+  "metrics": {
+    "before": {
+      "vehicle": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0
+      },
+      "station": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0,
+        "gridpulse_station_offline_total": 13.0
+      },
+      "metering": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_meter_readings_ingested_total": 333.0,
+        "gridpulse_meter_readings_duplicate_total": 0.0,
+        "gridpulse_meter_readings_invalid_total": 0.0
+      },
+      "incident": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0,
+        "gridpulse_incidents_total": 25.0
+      }
+    },
+    "after": {
+      "vehicle": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0
+      },
+      "station": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0,
+        "gridpulse_station_offline_total": 2.0
+      },
+      "metering": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_meter_readings_ingested_total": 352.0,
+        "gridpulse_meter_readings_duplicate_total": 0.0,
+        "gridpulse_meter_readings_invalid_total": 0.0
+      },
+      "incident": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0,
+        "gridpulse_incidents_total": 27.0
+      }
+    }
+  },
+  "notes": [],
+  "error": null,
+  "counts": {
+    "passed": 4,
+    "failed": 3,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "blast radius: Vehicle, Metering and Incident stay healthy while Station is down",
+      "status": "PASS",
+      "detail": "",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "existing sessions keep charging: Metering ingested telemetry during the Station outage",
+      "status": "FAIL",
+      "detail": "+8 readings",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "station is healthy again after restart",
+      "status": "PASS",
+      "detail": "38.4 s from restart request",
+      "verified_against": "p2",
+      "extra": {
+        "recoverySec": 38.35
+      }
+    },
+    {
+      "name": "no false station.offline after restart (stations kept heartbeating; Redis scores were stale only because the SERVICE was down)",
+      "status": "FAIL",
+      "detail": "2 of 2 stations flapped OFFLINE within 14 s after restart",
+      "verified_against": "p2",
+      "extra": {
+        "stationsFlapped": 2
+      }
+    },
+    {
+      "name": "claims survived the crash (durable in PostgreSQL): none vanished for a session that did not end",
+      "status": "PASS",
+      "detail": "4 active claims before the kill, 0 lost",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "INV-3 at most one active claim per charger and per session",
+      "status": "PASS",
+      "detail": "3 active claims, 0 violations",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "sessions of the run all ended (COMPLETED/CANCELLED) - nothing stuck",
+      "status": "FAIL",
+      "detail": "{'COMPLETED', 'CHARGING', 'WAITING'}",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}
