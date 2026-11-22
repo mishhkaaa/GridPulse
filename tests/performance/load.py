@@ -66,6 +66,9 @@ def api_post(c: httpx.Client, path: str, body: dict) -> dict:
     return r.json()
 
 
+WARM_VEHICLES = 60   # the last N vehicles of the fixture are reserved for the (unmeasured) warm-up
+
+
 PRESETS = {   # vehicles, stations, chargers per station, feeder kW  (small = functional smoke, medium = load/spike, high = stress/soak)
     "small": (20, 3, 2, 500.0),
     "medium": (300, 15, 4, 5000.0),
@@ -370,8 +373,8 @@ def peak(samples: list[dict], prefix: str) -> dict:
     return {c.split(".", 1)[1]: max((r.get(c) or 0) for r in samples) for c in cols}
 
 
-def psql(sql: str) -> str:
-    r = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", "session_db", "-Atc", sql], capture_output=True, text=True, timeout=120)
+def psql(sql: str, db: str = "session_db") -> str:
+    r = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
         raise RuntimeError(r.stderr[:200])
     return r.stdout.strip()
@@ -388,17 +391,35 @@ def collect_extra(fx: dict, steps: list[Step], samples: list[dict]) -> dict:
                f"percentile_cont(0.99) within group (order by extract(epoch from started_at - created_at)), max(extract(epoch from started_at - created_at)) from charging_sessions where {where} and started_at is not null").split("|")
     n, p50, p95, p99, mx = (float(x) if x else None for x in ttc)
     rnd = lambda v: round(v, 2) if v is not None else None  # noqa: E731
-    return {"sessionsAccepted": sum(len(s.sessions) for s in steps), "reachedCharging": int(n or 0), "timeToChargingSec": {"p50": rnd(p50), "p95": rnd(p95), "p99": rnd(p99), "max": rnd(mx)},
+    secs = max(1.0, max(s.ended for s in steps) - min(s.started for s in steps))
+    dec = {r.split("|")[0]: int(r.split("|")[1]) for r in psql(f"select outcome, count(*) from allocation_decisions where decided_at between '{t0}' and now() group by 1", "allocation_db").splitlines() if r}
+    completed = int(psql(f"select count(*) from charging_sessions where {where} and status = 'COMPLETED'") or 0)
+    stages = {"windowSec": round(secs, 1),
+              "1_httpRequestsIssuedPerSec": round(sum(s.issued for s in steps) / secs, 2),
+              "2_httpAcknowledged202PerSec": round(sum(len(s.sessions) for s in steps) / secs, 2),
+              "3_allocationDecisionsPerSec": round(sum(dec.values()) / secs, 2), "3_allocationDecisionsByOutcome": dec,
+              "4_sessionsAdmittedToChargingPerSec": round(int(n or 0) / secs, 3),
+              "5_sessionsCompletedPerSec": round(completed / secs, 3), "5_sessionsCompleted": completed}
+    return {"stages": stages, "sessionsAccepted": sum(len(s.sessions) for s in steps), "reachedCharging": int(n or 0), "timeToChargingSec": {"p50": rnd(p50), "p95": rnd(p95), "p99": rnd(p99), "max": rnd(mx)},
             "finalStates": states, "peakCpu": peak(samples, "cpu."), "peakLag": peak(samples, "lag."), "peakOutbox": peak(samples, "outbox."), "peakHikariActive": peak(samples, "hikariActive."),
             "peakHikariPending": peak(samples, "hikariPending."), "peakAllocQueue": max((r.get("allocQueue.all") or 0) for r in samples) if samples else None}
 
 
-def common(fx: dict, run_fn, kind: str, params: dict, post_wait: float) -> Path:
+def split_fixture(fx: dict) -> tuple[dict, dict]:
+    """(measurement fixture, warm-up fixture): disjoint vehicle sets."""
+    return {**fx, "vehicles": fx["vehicles"][:-WARM_VEHICLES]}, {**fx, "vehicles": fx["vehicles"][-WARM_VEHICLES:]}
+
+
+def common(fx: dict, run_fn, kind: str, params: dict, post_wait: float, warmup_sec: float = 0.0, warm_fx: dict | None = None) -> Path:
     hb = Heartbeats(fx["stations"])
     hb.start()
     sampler = Sampler()
     sampler.start()
     try:
+        if warmup_sec > 0 and warm_fx:
+            print(f"-- warm-up: 2 req/s for {warmup_sec:g}s (not measured)", flush=True)
+            asyncio.run(run_plan(warm_fx, [("warmup", 2.0, warmup_sec)]))
+            time.sleep(5)
         steps = run_fn()
         time.sleep(post_wait)
         drain = drain_seconds()
@@ -412,17 +433,20 @@ def common(fx: dict, run_fn, kind: str, params: dict, post_wait: float) -> Path:
 
 # ----------------------------------------------------------------------------------------------------------------- experiments
 def cmd_load(a) -> int:
-    fx = load_fixture()
+    fx_all = load_fixture()
+    fx, warm = split_fixture(fx_all)
     rates = [float(x) for x in a.steps.split(",")]
     plan = [(f"load-{r:g}rps", r, a.step_sec) for r in rates]
-    common(fx, lambda: asyncio.run(run_plan(fx, plan)), "load", {"rates": rates, "stepSec": a.step_sec}, post_wait=10)
+    common(fx_all, lambda: asyncio.run(run_plan(fx, plan)), "load", {"rates": rates, "stepSec": a.step_sec, "warmupSec": a.warmup_sec, "label": a.label}, post_wait=10, warmup_sec=a.warmup_sec, warm_fx=warm)
     return 0
 
 
 def cmd_spike(a) -> int:
-    fx = load_fixture()
+    fx_all = load_fixture()
+    fx, warm = split_fixture(fx_all)
     plan = [("base", a.base, a.base_sec), ("SPIKE", a.peak, a.peak_sec), ("recovery", a.base, a.recover_sec)]
-    out = common(fx, lambda: asyncio.run(run_plan(fx, plan)), "spike", {"base": a.base, "peak": a.peak, "baseSec": a.base_sec, "peakSec": a.peak_sec, "recoverSec": a.recover_sec}, post_wait=5)
+    out = common(fx_all, lambda: asyncio.run(run_plan(fx, plan)), "spike", {"base": a.base, "peak": a.peak, "baseSec": a.base_sec, "peakSec": a.peak_sec, "recoverSec": a.recover_sec, "warmupSec": a.warmup_sec,
+                                                                          "factor": a.peak / a.base, "label": a.label}, post_wait=5, warmup_sec=a.warmup_sec, warm_fx=warm)
     # recovery duration: first sample after the spike ended at which lag and outbox are back to the pre-spike level
     s = json.loads((out / "summary.json").read_text())
     rows = list(csv.DictReader(open(out / "samples.csv")))
@@ -440,7 +464,8 @@ def cmd_spike(a) -> int:
 
 
 def cmd_stress(a) -> int:
-    fx = load_fixture()
+    fx_all = load_fixture()
+    fx, warm = split_fixture(fx_all)
     rates, r = [], a.start
     while r <= a.max_rate:
         rates.append(r)
@@ -454,7 +479,8 @@ def cmd_stress(a) -> int:
         violated["n"] = violated["n"] + 1 if bad else 0
         return violated["n"] >= 2
 
-    out = common(fx, lambda: asyncio.run(run_plan(fx, plan, stop_when)), "stress", {"rates": rates, "stepSec": a.step_sec, "sloP95Ms": a.slo_p95_ms, "sloErrorRate": a.slo_error_rate}, post_wait=10)
+    out = common(fx_all, lambda: asyncio.run(run_plan(fx, plan, stop_when)), "stress", {"rates": rates, "stepSec": a.step_sec, "sloP95Ms": a.slo_p95_ms, "sloErrorRate": a.slo_error_rate, "warmupSec": a.warmup_sec, "label": a.label},
+                 post_wait=10, warmup_sec=a.warmup_sec, warm_fx=warm)
     s = json.loads((out / "summary.json").read_text())
     ok_step = lambda st: st["p95ms"] is not None and st["p95ms"] <= a.slo_p95_ms and st["errorRate"] is not None and st["errorRate"] <= a.slo_error_rate  # noqa: E731
     sustainable = [st for st in s["steps"] if ok_step(st)]
@@ -500,12 +526,16 @@ def main() -> int:
     ld = sub.add_parser("load")
     ld.add_argument("--steps", default="2,4,8,12")
     ld.add_argument("--step-sec", type=float, default=45)
+    ld.add_argument("--warmup-sec", type=float, default=15)
+    ld.add_argument("--label", default="")
     sp = sub.add_parser("spike")
     sp.add_argument("--base", type=float, default=2)
     sp.add_argument("--peak", type=float, default=20)
     sp.add_argument("--base-sec", type=float, default=30)
     sp.add_argument("--peak-sec", type=float, default=20)
     sp.add_argument("--recover-sec", type=float, default=90)
+    sp.add_argument("--warmup-sec", type=float, default=15)
+    sp.add_argument("--label", default="")
     st = sub.add_parser("stress")
     st.add_argument("--start", type=float, default=4)
     st.add_argument("--step", type=float, default=4)
@@ -513,6 +543,8 @@ def main() -> int:
     st.add_argument("--step-sec", type=float, default=40)
     st.add_argument("--slo-p95-ms", type=float, default=1000)
     st.add_argument("--slo-error-rate", type=float, default=0.01)
+    st.add_argument("--warmup-sec", type=float, default=15)
+    st.add_argument("--label", default="")
     sub.add_parser("cleanup")
     a = ap.parse_args()
     return {"fixture": cmd_fixture, "load": cmd_load, "spike": cmd_spike, "stress": cmd_stress, "cleanup": cmd_cleanup}[a.cmd](a)

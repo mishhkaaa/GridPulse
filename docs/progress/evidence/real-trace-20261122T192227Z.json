@@ -1,0 +1,180 @@
+{
+  "passed": true,
+  "traceId": "be7aa9e932ba44448e4efcfe9a64f721",
+  "sessionId": "5690d241-3caa-4b31-8048-645e59dac72f",
+  "services": [
+    "allocation-service",
+    "api-gateway",
+    "charging-session-service",
+    "grid-capacity-service",
+    "incident-recovery-service",
+    "metering-service",
+    "station-service"
+  ],
+  "checks": [
+    {
+      "check": "trace id supplied at the gateway is found in Tempo",
+      "status": "PASS",
+      "detail": "21 spans"
+    },
+    {
+      "check": ">= 4 distinct services contributed spans to ONE trace",
+      "status": "PASS",
+      "detail": "['allocation-service', 'api-gateway', 'charging-session-service', 'grid-capacity-service', 'incident-recovery-service', 'metering-service', 'station-service']"
+    },
+    {
+      "check": "the trace contains a Kafka consumer span (context crossed a Kafka hop)",
+      "status": "PASS",
+      "detail": "['allocation-service', 'charging-session-service', 'grid-capacity-service', 'incident-recovery-service', 'metering-service', 'station-service']"
+    }
+  ],
+  "spans": [
+    {
+      "service": "api-gateway",
+      "name": "http post",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "Usd//EOyYaQ=",
+      "parentSpanId": "UcY6NOIoTxA="
+    },
+    {
+      "service": "api-gateway",
+      "name": "evalsha",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "u8KfmYmhHbg=",
+      "parentSpanId": "Usd//EOyYaQ="
+    },
+    {
+      "service": "api-gateway",
+      "name": "HTTP POST",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "VSPXLr3z/aA=",
+      "parentSpanId": "Usd//EOyYaQ="
+    },
+    {
+      "service": "charging-session-service",
+      "name": "http post /api/v1/sessions",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "l//ZjKpGRv0=",
+      "parentSpanId": "VSPXLr3z/aA="
+    },
+    {
+      "service": "incident-recovery-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "vItpMFb+KCU=",
+      "parentSpanId": "l//ZjKpGRv0="
+    },
+    {
+      "service": "allocation-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "8TLpJJVQHpM=",
+      "parentSpanId": "l//ZjKpGRv0="
+    },
+    {
+      "service": "station-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "4A3kXrB5H9c=",
+      "parentSpanId": "l//ZjKpGRv0="
+    },
+    {
+      "service": "metering-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "MZNBt0/+BNs=",
+      "parentSpanId": "l//ZjKpGRv0="
+    },
+    {
+      "service": "grid-capacity-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "e++Gh0Wwt0A=",
+      "parentSpanId": "l//ZjKpGRv0="
+    },
+    {
+      "service": "allocation-service",
+      "name": "http post",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "l+j5W3bJZvQ=",
+      "parentSpanId": "8TLpJJVQHpM="
+    },
+    {
+      "service": "station-service",
+      "name": "http post /api/v1/chargers/{chargerId}/claims",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "C4LDNlVN9z0=",
+      "parentSpanId": "l+j5W3bJZvQ="
+    },
+    {
+      "service": "allocation-service",
+      "name": "http post",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "FEMk0P58IZQ=",
+      "parentSpanId": "8TLpJJVQHpM="
+    },
+    {
+      "service": "grid-capacity-service",
+      "name": "http post /api/v1/reservations",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "+RN31/lDf+w=",
+      "parentSpanId": "FEMk0P58IZQ="
+    },
+    {
+      "service": "charging-session-service",
+      "name": "gridpulse.allocation.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "j9HuxNzNvN4=",
+      "parentSpanId": "8TLpJJVQHpM="
+    },
+    {
+      "service": "charging-session-service",
+      "name": "http post",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "wOyMQeND1Rs=",
+      "parentSpanId": "j9HuxNzNvN4="
+    },
+    {
+      "service": "grid-capacity-service",
+      "name": "http post /api/v1/reservations/{reservationId}/confirm",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "mtUqKGJc6bQ=",
+      "parentSpanId": "wOyMQeND1Rs="
+    },
+    {
+      "service": "metering-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "x4qP7Eqw6Ok=",
+      "parentSpanId": "j9HuxNzNvN4="
+    },
+    {
+      "service": "incident-recovery-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "LxmLIdQh+AM=",
+      "parentSpanId": "j9HuxNzNvN4="
+    },
+    {
+      "service": "station-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "FMPVNMeO1I8=",
+      "parentSpanId": "j9HuxNzNvN4="
+    },
+    {
+      "service": "grid-capacity-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "AcYmkkOjSnw=",
+      "parentSpanId": "j9HuxNzNvN4="
+    },
+    {
+      "service": "allocation-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "1XVYpQH14lA=",
+      "parentSpanId": "j9HuxNzNvN4="
+    }
+  ]
+}

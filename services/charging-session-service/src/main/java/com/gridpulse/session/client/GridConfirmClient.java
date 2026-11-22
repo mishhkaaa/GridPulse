@@ -39,6 +39,15 @@ public class GridConfirmClient {
         this.restTemplate.setRequestFactory(factory);
     }
 
+    /**
+     * A bare {@code new RestTemplate()} has no ObservationRegistry: no client span and no traceparent header, so the called service's server span started
+     * a SEPARATE trace (found by the tracing verification: REST calls were missing from the distributed trace). The registry is set when Spring provides it.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setObservationRegistry(io.micrometer.observation.ObservationRegistry registry) {
+        this.restTemplate.setObservationRegistry(registry);
+    }
+
     public enum ConfirmOutcome { CONFIRMED, EXPIRED, RELEASED, GRID_UNAVAILABLE }
 
     @CircuitBreaker(name = "grid-confirm", fallbackMethod = "confirmFallback")

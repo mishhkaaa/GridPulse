@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs every PromQL expression of every provisioned Grafana dashboard against a live Prometheus.
 
-    python scripts/validate-dashboards.py [--prometheus http://localhost:9090] [--strict]
+    python scripts/validate-dashboards.py [--prometheus http://127.0.0.1:9090] [--strict]
 
 Classification per expression: DATA (returned series), EMPTY (valid query, no series yet: acceptable only for metrics that are registered lazily,
 the report lists them for review), ERROR (Prometheus rejected the query). Exit 1 on any ERROR, and with --strict also on any EMPTY.
@@ -31,8 +31,8 @@ def get(url: str, auth: str | None = None):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--prometheus", default="http://localhost:9090")
-    ap.add_argument("--grafana", default="http://localhost:3000")
+    ap.add_argument("--prometheus", default="http://127.0.0.1:9090")
+    ap.add_argument("--grafana", default="http://127.0.0.1:3000")
     ap.add_argument("--grafana-auth", default=None, help="user:password (default: skip the Grafana provisioning check)")
     ap.add_argument("--strict", action="store_true")
     a = ap.parse_args()

@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "check": "an OPEN STATION_OUTAGE incident exists to recover",
+      "status": "PASS",
+      "detail": "27 open"
+    },
+    {
+      "check": "the incident is RESOLVED after the station heartbeats again",
+      "status": "PASS",
+      "detail": "after 9 s, timeToRecoverSec=80457.857"
+    },
+    {
+      "check": "gridpulse_incident_recovery_seconds now has observations",
+      "status": "PASS",
+      "detail": "[('STATION_OUTAGE', '6'), ('TELEMETRY_SILENT', '9')]"
+    },
+    {
+      "check": "orphan reservation created for a session that does not exist",
+      "status": "PASS",
+      "detail": "HTTP 201 {\"reservationId\":\"8da31416-6bcf-4d1a-b2c2-4f1d7d257c44\",\"requestId\":\"9d7f7f78-c719-4da3-8641-1c5192617d21\",\"sessionId\":\""
+    },
+    {
+      "check": "the reconciler reported an R1 finding",
+      "status": "PASS",
+      "detail": "R1 findings 1 -> 2"
+    },
+    {
+      "check": "the orphan reservation was repaired (released), capacity is back",
+      "status": "PASS",
+      "detail": "['HELD']"
+    }
+  ]
+}
