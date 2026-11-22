@@ -22,7 +22,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
-GW, TEMPO = "http://localhost:8080", "http://localhost:3200"
+GW, TEMPO = "http://127.0.0.1:8080", "http://127.0.0.1:3200"
 http = httpx.Client(timeout=60.0)
 
 

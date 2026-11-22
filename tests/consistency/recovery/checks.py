@@ -19,8 +19,8 @@ from typing import Any
 
 import httpx
 
-DEFAULT_URLS = {"vehicle": "http://localhost:8081", "station": "http://localhost:8082", "grid": "http://localhost:8083", "allocation": "http://localhost:8084",
-                "session": "http://localhost:8085", "metering": "http://localhost:8086", "incident": "http://localhost:8087"}
+DEFAULT_URLS = {"vehicle": "http://127.0.0.1:8081", "station": "http://127.0.0.1:8082", "grid": "http://127.0.0.1:8083", "allocation": "http://127.0.0.1:8084",
+                "session": "http://127.0.0.1:8085", "metering": "http://127.0.0.1:8086", "incident": "http://127.0.0.1:8087"}
 KAFKA_CONTAINER = os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1"
 TERMINAL = {"COMPLETED", "FAILED", "CANCELLED"}
 

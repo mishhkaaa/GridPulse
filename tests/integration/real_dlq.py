@@ -31,7 +31,7 @@ DOCKER = shutil.which("docker") or r"C:\Users\mishk\AppData\Local\Programs\Docke
 TOPIC = "gridpulse.grid.events.v1"
 DLQ = TOPIC + ".dlq"
 GROUPS = ["allocation-service", "charging-session-service"]
-BOOT = "localhost:9092"
+BOOT = "127.0.0.1:9092"
 
 
 def lag(group: str) -> int | None:

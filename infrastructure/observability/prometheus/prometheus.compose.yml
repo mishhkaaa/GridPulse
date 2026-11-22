@@ -24,3 +24,7 @@ scrape_configs:
     static_configs:
       - { targets: ["api-gateway:8090"], labels: { service: api-gateway } }    # management port, not the public :8080
       - { targets: ["discovery-server:8761"], labels: { service: discovery-server } }
+
+  - job_name: gridpulse-simulator          # only up while `python -m gridpulse_sim run ... --metrics-port 9108` runs on the host
+    static_configs:
+      - { targets: ["host.docker.internal:9108"], labels: { service: simulator } }

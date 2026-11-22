@@ -24,8 +24,8 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
-GW = "http://localhost:8080"
-EUREKA = "http://localhost:8761"
+GW = "http://127.0.0.1:8080"
+EUREKA = "http://127.0.0.1:8761"
 SERVICES = ["VEHICLE-SERVICE", "STATION-SERVICE", "GRID-CAPACITY-SERVICE", "ALLOCATION-SERVICE", "CHARGING-SESSION-SERVICE", "METERING-SERVICE", "INCIDENT-RECOVERY-SERVICE"]
 # (documented prefix from docs/contracts/api-catalog.md, a cheap GET that must be 200, the direct port that serves it)
 ROUTES = [("/api/v1/vehicles", 8081), ("/api/v1/stations", 8082), ("/api/v1/feeders", 8083), ("/api/v1/allocations", 8084), ("/api/v1/sessions", 8085),
@@ -70,7 +70,7 @@ def main() -> int:
     print("2. every documented prefix routes through the gateway to the right service")
     for path, port in ROUTES:
         via = http.get(GW + path)
-        direct = http.get(f"http://localhost:{port}{path}")
+        direct = http.get(f"http://127.0.0.1:{port}{path}")
         check(f"GET {path} via gateway == direct :{port}", via.status_code == 200 and direct.status_code == 200 and via.json().keys() == direct.json().keys(),
               f"gw={via.status_code} direct={direct.status_code}")
 
@@ -94,7 +94,7 @@ def main() -> int:
     for p in ("/actuator/env", "/actuator/prometheus", "/actuator/health", "/internal/x", "/api/v1/nonexistent"):
         n = http.get(GW + p)
         check(f"{p} is not routed (404 problem+json)", n.status_code == 404 and n.headers.get("content-type", "").startswith("application/problem+json"), f"{n.status_code}")
-    h = http.get("http://localhost:8090/actuator/health")
+    h = http.get("http://127.0.0.1:8090/actuator/health")
     check("gateway's own actuator is served on the separate management port 8090 only", h.status_code == 200 and h.json().get("status") == "UP")
 
     if outage:

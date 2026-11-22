@@ -127,7 +127,7 @@ def find_process(t: Target) -> dict[int, str]:
 
 def healthy(t: Target) -> bool:
     try:
-        return C.httpx.get(f"http://localhost:{t.port}/actuator/health", timeout=2).json().get("status") == "UP"
+        return C.httpx.get(f"http://127.0.0.1:{t.port}/actuator/health", timeout=2).json().get("status") == "UP"
     except Exception:  # noqa: BLE001
         return False
 
@@ -156,7 +156,7 @@ class Ctx:
                 self.notes.append(f"Grafana annotation {event}: PENDING (GRAFANA_ADMIN_PASSWORD is unset)")
             else:
                 try:
-                    r = self.env.http.post("http://localhost:3000/api/annotations", auth=(os.environ.get("GRAFANA_ADMIN_USER", "admin"), password),
+                    r = self.env.http.post("http://127.0.0.1:3000/api/annotations", auth=(os.environ.get("GRAFANA_ADMIN_USER", "admin"), password),
                                            json={"time": int(moment.timestamp() * 1000), "tags": ["gridpulse-chaos", self.name],
                                                  "text": f"{self.name}: {event}"}, timeout=2.0)
                     self.notes.append(f"Grafana annotation {event}: {'created' if r.status_code == 200 else 'PENDING (HTTP ' + str(r.status_code) + ')'}")
@@ -506,7 +506,7 @@ def s_duplicate_delivery(ctx: Ctx, d: float) -> None:
     before, inc_events_before = quiet if quiet else (snap(), n_inc_events())
     snapshot(ctx, "before")
     from confluent_kafka import Producer
-    p = Producer({"bootstrap.servers": "localhost:9092"})
+    p = Producer({"bootstrap.servers": "127.0.0.1:9092"})
     n = 0
     for tp, rec in pool:
         for _ in range(3):
@@ -536,7 +536,7 @@ def s_duplicate_delivery(ctx: Ctx, d: float) -> None:
 def s_out_of_order(ctx: Ctx, d: float) -> None:
     """Delayed and out-of-order delivery: shuffled telemetry from two producers, and stale replayed station events."""
     from confluent_kafka import Producer
-    p = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    p = Producer({"bootstrap.servers": "127.0.0.1:9092", "enable.idempotence": True})
     sid, cid, fid = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
     ctx.notes.append(f"syntheticSession={sid} charger={cid} feeder={fid}")
     sys.path.insert(0, str(ROOT / "simulator"))
@@ -570,7 +570,7 @@ def _out_of_order_work(ctx: Ctx, p, sid: str, cid: str, fid: str) -> None:
     failures = []
     def send(batch, jitter):
         try:
-            pp = Producer({"bootstrap.servers": "localhost:9092"})
+            pp = Producer({"bootstrap.servers": "127.0.0.1:9092"})
             for r in batch:
                 pp.produce("gridpulse.telemetry.raw.v1", key=sid, value=json.dumps(r))
                 time.sleep(random.Random(r["payload"]["seq"]).random() * jitter)
@@ -610,11 +610,11 @@ def s_consumer_resume(ctx: Ctx, d: float) -> None:
     from confluent_kafka import Consumer, Producer
     from confluent_kafka.admin import AdminClient, NewTopic
     topic, group = f"gridpulse.chaos.{uuid.uuid4().hex[:8]}", f"chaos-{uuid.uuid4().hex[:8]}"
-    admin = AdminClient({"bootstrap.servers": "localhost:9092"})
+    admin = AdminClient({"bootstrap.servers": "127.0.0.1:9092"})
     for f in admin.create_topics([NewTopic(topic, 3, 1)]).values():
         f.result(15)
     n_msgs, commit_every = 3000, 100
-    p = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    p = Producer({"bootstrap.servers": "127.0.0.1:9092", "enable.idempotence": True})
     for i in range(n_msgs):
         p.produce(topic, key=str(i % 30), value=str(i))
     p.flush()
@@ -723,7 +723,7 @@ def s_burst_restart(ctx: Ctx, d: float) -> None:
 
 def kafka_all(topic: str, raw: bool = False) -> list:
     from confluent_kafka import Consumer
-    c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": "chaos-read-" + uuid.uuid4().hex[:6], "auto.offset.reset": "earliest", "enable.auto.commit": False})
+    c = Consumer({"bootstrap.servers": "127.0.0.1:9092", "group.id": "chaos-read-" + uuid.uuid4().hex[:6], "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([topic])
     out, idle = [], time.time() + 6
     while time.time() < idle:
@@ -752,7 +752,7 @@ SCENARIOS = {
 # ----------------------------------------------------------------------------- child process: isolated consumer used by consumer-resume
 def child_consume(topic: str, group: str, out: str, commit_every: int, pause_after: int = 0) -> None:
     from confluent_kafka import Consumer
-    c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": group, "auto.offset.reset": "earliest", "enable.auto.commit": False})
+    c = Consumer({"bootstrap.servers": "127.0.0.1:9092", "group.id": group, "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([topic])
     n = 0
     with open(out, "a", buffering=1) as f:
@@ -807,7 +807,7 @@ def cleanup_synthetic(result_path: str, confirm: bool, dry_run: bool) -> int:
     now = ISO(NOW())
     event.update(eventId=str(uuid.uuid4()), aggregateId=sid, occurredAt=now)
     event["payload"].update(sessionId=sid, chargerId=charger, previousStatus="CHARGING", cancelledAt=now)
-    producer = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    producer = Producer({"bootstrap.servers": "127.0.0.1:9092", "enable.idempotence": True})
     producer.produce("gridpulse.session.events.v1", key=sid, value=json.dumps(event))
     if producer.flush(30):
         raise RuntimeError("synthetic cancellation was not delivered")

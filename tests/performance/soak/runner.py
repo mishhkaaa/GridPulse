@@ -141,7 +141,7 @@ def kafka_group_lags() -> dict:
     return result
 
 
-def sample(client: httpx.Client, prom: str, elapsed: float, session_url: str = "http://localhost:8085") -> dict:
+def sample(client: httpx.Client, prom: str, elapsed: float, session_url: str = "http://127.0.0.1:8085") -> dict:
     values, errors = {}, {}
     for name, query in PROM_QUERIES.items():
         observed, error = prometheus_values(client, prom, query)
@@ -200,9 +200,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, help="new output directory; default under tests/performance/results/raw")
     p.add_argument("--sample-sec", type=float, default=900)
     p.add_argument("--check-sec", type=float, default=3600)
-    p.add_argument("--prometheus", default="http://localhost:9090")
-    p.add_argument("--incident", default="http://localhost:8087")
-    p.add_argument("--session-url", default="http://localhost:8085", help="owner API used only to count sessions")
+    p.add_argument("--prometheus", default="http://127.0.0.1:9090")
+    p.add_argument("--incident", default="http://127.0.0.1:8087")
+    p.add_argument("--session-url", default="http://127.0.0.1:8085", help="owner API used only to count sessions")
     p.add_argument("--metrics-port", type=int, default=9108)
     p.add_argument("--duration-hours", type=float, help="derive a scenario duration in wall-clock hours; preserve its speed and seed")
     p.add_argument("--real-p1", action="store_true", help="label cross-service checks real only when real owner services are running")

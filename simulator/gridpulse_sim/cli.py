@@ -63,14 +63,14 @@ def _cmd_run(args) -> int:
     plan = build_plan(scn)
     out = Path(args.out) if args.out else Path("runs") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     api = Api({s: scenario.target_url(scn, s) for s in ("vehicle", "station", "grid", "session")})
-    producer = TelemetryProducer(args.kafka or scn.get("targets", {}).get("kafkaBootstrap", "localhost:9092"))
+    producer = TelemetryProducer(args.kafka or scn.get("targets", {}).get("kafkaBootstrap", "127.0.0.1:9092"))
     runner = Runner(scn, plan, api, producer, SimClock(scn["speed"]), out)
     print(f"run {runner.run_id}: {scn['name']} seed={scn['seed']} speed={scn['speed']} planSha256={plan.sha256[:16]} -> {out}")
     if args.metrics_port:
         from .metrics import serve
         try:
             serve(runner, args.metrics_port)
-            print(f"simulator metrics on http://localhost:{args.metrics_port}/metrics")
+            print(f"simulator metrics on http://127.0.0.1:{args.metrics_port}/metrics")
         except OSError as e:
             print(f"metrics endpoint disabled (port {args.metrics_port} busy: {e})", file=sys.stderr)
     try:
@@ -143,8 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     ld.add_argument("--rate", type=float, required=True, help="events or requests per second")
     ld.add_argument("--duration", type=float, default=30.0)
     ld.add_argument("--sessions", type=int, default=200, help="telemetry: number of synthetic sessions")
-    ld.add_argument("--kafka", default="localhost:9092")
-    ld.add_argument("--session-url", default="http://localhost:8085", help="requests: Session Service or gateway base URL")
+    ld.add_argument("--kafka", default="127.0.0.1:9092")
+    ld.add_argument("--session-url", default="http://127.0.0.1:8085", help="requests: Session Service or gateway base URL")
     ld.add_argument("--concurrency", type=int, default=32)
     ld.set_defaults(fn=_cmd_load)
     args = p.parse_args(argv)

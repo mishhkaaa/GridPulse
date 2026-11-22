@@ -41,8 +41,8 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "tests/performance/results"
 FIXTURE = RESULTS / "fixture.json"
-GW = "http://localhost:8080"
-PROM = "http://localhost:9090"
+GW = "http://127.0.0.1:8080"
+PROM = "http://127.0.0.1:9090"
 UTC = lambda: datetime.now(timezone.utc)  # noqa: E731
 STAMP = lambda: UTC().strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
 

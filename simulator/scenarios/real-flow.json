@@ -6,11 +6,11 @@
   "durationSimSec": 600,
   "startSimTimeOfDay": "06:00",
   "targets": {
-    "kafkaBootstrap": "localhost:9092",
-    "vehicleUrl": "http://localhost:8081",
-    "stationUrl": "http://localhost:8082",
-    "gridUrl": "http://localhost:8083",
-    "sessionUrl": "http://localhost:8085"
+    "kafkaBootstrap": "127.0.0.1:9092",
+    "vehicleUrl": "http://127.0.0.1:8081",
+    "stationUrl": "http://127.0.0.1:8082",
+    "gridUrl": "http://127.0.0.1:8083",
+    "sessionUrl": "http://127.0.0.1:8085"
   },
   "topology": {
     "feeders": [

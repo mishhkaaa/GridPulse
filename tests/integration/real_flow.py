@@ -25,8 +25,8 @@ from confluent_kafka import Consumer
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[2]
-U = {"vehicle": "http://localhost:8081", "station": "http://localhost:8082", "grid": "http://localhost:8083", "allocation": "http://localhost:8084",
-     "session": "http://localhost:8085", "metering": "http://localhost:8086", "incident": "http://localhost:8087"}
+U = {"vehicle": "http://127.0.0.1:8081", "station": "http://127.0.0.1:8082", "grid": "http://127.0.0.1:8083", "allocation": "http://127.0.0.1:8084",
+     "session": "http://127.0.0.1:8085", "metering": "http://127.0.0.1:8086", "incident": "http://127.0.0.1:8087"}
 DOCKER = shutil.which("docker") or r"C:\Users\mishk\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe"
 TOPICS = ["vehicle", "station", "grid", "allocation", "session", "incident"]
 ALLOWED = {("REQUESTED", "RESERVED"), ("REQUESTED", "WAITING"), ("REQUESTED", "FAILED"), ("WAITING", "RESERVED"), ("WAITING", "FAILED"), ("RESERVED", "CHARGING"),
@@ -67,7 +67,7 @@ def wait(pred, timeout, every=1.0):
 
 
 def read_topic(topic: str, since_iso: str) -> list[dict]:
-    c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": "realflow-" + uuid.uuid4().hex[:8], "auto.offset.reset": "earliest", "enable.auto.commit": False})
+    c = Consumer({"bootstrap.servers": "127.0.0.1:9092", "group.id": "realflow-" + uuid.uuid4().hex[:8], "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([f"gridpulse.{topic}.events.v1"])
     out, idle = [], time.time() + 8
     while time.time() < idle + 0:

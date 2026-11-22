@@ -27,8 +27,8 @@ from confluent_kafka import Consumer, Producer
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCKER = shutil.which("docker") or r"C:\Users\mishk\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe"
-U = {"station": "http://localhost:8082", "grid": "http://localhost:8083", "allocation": "http://localhost:8084", "session": "http://localhost:8085", "metering": "http://localhost:8086",
-     "incident": "http://localhost:8087"}
+U = {"station": "http://127.0.0.1:8082", "grid": "http://127.0.0.1:8083", "allocation": "http://127.0.0.1:8084", "session": "http://127.0.0.1:8085", "metering": "http://127.0.0.1:8086",
+     "incident": "http://127.0.0.1:8087"}
 DBS = ["vehicle_db", "station_db", "grid_db", "allocation_db", "session_db", "metering_db", "incident_db"]
 GROUPS = ["station-service", "grid-capacity-service", "allocation-service", "charging-session-service", "metering-service", "incident-recovery-service"]
 TOPICS = ["vehicle", "station", "grid", "allocation", "session", "incident"]
@@ -96,7 +96,7 @@ def main() -> int:
     print(f"using {Path(passed[-1]).name}: sessions {[s[:8] for s in sids]}")
 
     # collect the run's events with their exact bytes
-    c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": "idem-read-" + uuid.uuid4().hex[:8], "auto.offset.reset": "earliest", "enable.auto.commit": False})
+    c = Consumer({"bootstrap.servers": "127.0.0.1:9092", "group.id": "idem-read-" + uuid.uuid4().hex[:8], "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([f"gridpulse.{t}.events.v1" for t in TOPICS])
     msgs, idle = [], time.time() + 8
     while time.time() < idle:
@@ -129,7 +129,7 @@ def main() -> int:
     time.sleep(5)
     before = snapshot(sids, feeder)
 
-    p = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    p = Producer({"bootstrap.servers": "127.0.0.1:9092", "enable.idempotence": True})
     n = 0
     for topic, key, value, _ in msgs:
         for _ in range(3):

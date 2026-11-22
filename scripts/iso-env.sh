@@ -34,7 +34,10 @@ volumes() { docker volume ls --filter "label=com.docker.compose.project=$1" --fo
 dev_in_the_way() {
   local busy=0
   if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$DEV_PROJECT")" ]; then echo "  dev containers (project $DEV_PROJECT) are running"; busy=1; fi
-  for p in 8080 8081 8083 8085 8761; do curl -sf -m 2 "http://localhost:$p/actuator/health" >/dev/null 2>&1 && { echo "  a host-process service answers on :$p"; busy=1; }; done
+  # host-process services only matter while the isolated project is NOT itself the one publishing these ports
+  if [ -z "$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT")" ]; then
+    for p in 8080 8081 8083 8085 8761; do curl -sf -m 2 "http://localhost:$p/actuator/health" >/dev/null 2>&1 && { echo "  a host-process service answers on :$p"; busy=1; }; done
+  fi
   return $busy
 }
 
