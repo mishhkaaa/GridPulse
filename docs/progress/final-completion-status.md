@@ -36,3 +36,6 @@ Overall: **PARTIALLY COMPLETE**.
 ## Log
 - 2026-11-19: branch created; phases 1-3, 7, 8 (files) done; chaos and performance experiments run.
 - 2026-11-20: defects found by chaos/stress and fixed in Allocation (grace, new round, charger candidates); verifiers hardened; final verification set passed; report written. Commits are on the branch; the final push failed with "Could not resolve host: github.com".
+
+## Update 2026-11-24/25 - rubric compliance sprint
+Done and verified: gateway JWT authentication (ADR-0020), frontend login, tools authenticate, **Minikube deployment** (`bash scripts/k8s-up.sh --build`), rubric smoke 63/63, resilience 30/30, real workflow and idempotency PASS on the cluster, trace across 7 services. Entry point: [docs/final/EVALUATION-RUBRIC.md](../final/EVALUATION-RUBRIC.md). Still open from the earlier sprint: six-hour soak (NOT RUN), the zero-admission spike repetition, benchmarks re-run with authentication on Compose or Kubernetes (the existing numbers predate authentication), Grafana on Kubernetes (memory), GitHub Actions (NOT VERIFIED), `compose-up.sh full` after the authentication change, root `./mvnw verify` in one go.
