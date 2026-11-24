@@ -34,6 +34,33 @@ jobs:
       - name: Shell syntax
         run: for f in scripts/*.sh tests/chaos/*.sh infrastructure/kafka/*.sh infrastructure/database/init/*.sh; do bash -n "$f"; done
 
+  kubernetes-manifests:
+    name: Kubernetes manifests (render, generator drift, schema validation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generated manifests are exactly what the generator produces
+        run: |
+          python scripts/dev/gen_k8s.py
+          git diff --exit-code -- infrastructure/kubernetes/base/apps
+      - name: Render core and observability overlay with kustomize
+        run: |
+          kubectl kustomize --load-restrictor=LoadRestrictionsNone infrastructure/kubernetes/base > /tmp/core.yaml
+          kubectl kustomize --load-restrictor=LoadRestrictionsNone infrastructure/kubernetes/observability > /tmp/obs.yaml
+      - name: Validate against the Kubernetes API schemas (kubeconform, pinned)
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz -C /tmp kubeconform
+          /tmp/kubeconform -strict -summary -kubernetes-version 1.31.0 /tmp/core.yaml /tmp/obs.yaml
+      - name: No Secret value and no NodePort/LoadBalancer in the manifests
+        run: |
+          ! grep -E "^kind: Secret" /tmp/core.yaml /tmp/obs.yaml
+          ! grep -E "type: (NodePort|LoadBalancer)" /tmp/core.yaml /tmp/obs.yaml
+      - name: Shell syntax of the Kubernetes scripts
+        run: for f in scripts/k8s-*.sh; do bash -n "$f"; done
+
   java:
     name: Java build + unit and Testcontainers integration tests (all 9 modules)
     runs-on: ubuntu-latest

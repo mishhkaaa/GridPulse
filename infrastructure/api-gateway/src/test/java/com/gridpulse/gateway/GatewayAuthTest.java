@@ -23,6 +23,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayAuthTest {
     static HttpServer backend;
+    static int mgmtPort;
     static final AtomicReference<java.util.Map<String, String>> seen = new AtomicReference<>();
 
     @BeforeAll
@@ -39,6 +40,9 @@ class GatewayAuthTest {
             ex.close();
         });
         backend.start();
+        try (var ss = new java.net.ServerSocket(0)) {
+            mgmtPort = ss.getLocalPort();
+        }
     }
 
     @AfterAll
@@ -49,6 +53,7 @@ class GatewayAuthTest {
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
         var url = "http://127.0.0.1:" + backend.getAddress().getPort();
+        r.add("management.server.port", () -> String.valueOf(mgmtPort));
         r.add("eureka.client.enabled", () -> "false");
         r.add("spring.cloud.discovery.enabled", () -> "false");
         for (var n : List.of("VEHICLE", "STATION", "GRID", "ALLOCATION", "SESSION", "METERING", "INCIDENT")) r.add("GATEWAY_URI_" + n, () -> url);
@@ -172,6 +177,12 @@ class GatewayAuthTest {
         c().get().uri("/api/v1/auth/verify").header("Authorization", "Bearer " + op).exchange().expectStatus().isNoContent();
         c().get().uri("/api/v1/auth/verify-admin").header("Authorization", "Bearer " + op).exchange().expectStatus().isForbidden();
         c().get().uri("/api/v1/auth/verify-admin").header("Authorization", "Bearer " + login("admin", "admin-test-pass")).exchange().expectStatus().isNoContent();
+    }
+
+    @Test
+    void managementPortHealthNeedsNoTokenButThePublicPortDoes() {
+        WebTestClient.bindToServer().baseUrl("http://localhost:" + mgmtPort).build().get().uri("/actuator/health/liveness").exchange().expectStatus().isOk();
+        c().get().uri("/actuator/health/liveness").exchange().expectStatus().isUnauthorized();
     }
 
     @Test

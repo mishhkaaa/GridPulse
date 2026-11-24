@@ -1,0 +1,41 @@
+# Defence in depth for "business services are not reachable except through the gateway" (the primary control is that no Service is
+# exposed outside the cluster: all are ClusterIP and only the gateway/frontend are port-forwarded). These policies are only ENFORCED if the
+# cluster's CNI implements NetworkPolicy; scripts/k8s-smoke.sh probes a business service from an unrelated pod and reports whether it was blocked.
+#
+# 1. Business services accept traffic only from the gateway, other business services, Eureka and Prometheus (in the observability overlay).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: business-services-ingress
+  namespace: gridpulse
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: business-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [business-service, edge, infrastructure, observability]
+---
+# 2. The data stores accept traffic only from GridPulse pods (never from other namespaces).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: data-stores-ingress
+  namespace: gridpulse
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [postgres, kafka, redis]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: gridpulse

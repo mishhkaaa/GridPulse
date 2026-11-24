@@ -18,6 +18,9 @@ Usage
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import argparse
 import ast
 import json
@@ -643,7 +646,7 @@ def s_consumer_resume(ctx: Ctx, d: float) -> None:
         per_part.setdefault(part, []).append(off)
     ctx.check("per-partition order preserved on first delivery", all(sorted(set(v), key=v.index) == sorted(set(v)) for v in per_part.values()), against="kafka")
     admin.delete_topics([topic])
-    run(["docker", "exec", C.KAFKA_CONTAINER, "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--delete", "--group", group])
+    run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--delete", "--group", group])
 
 
 def s_allocation_harness(ctx: Ctx, d: float) -> None:
@@ -842,7 +845,7 @@ def cleanup_failed_synthetic(result_path: str, session_id: str, charger_id: str,
     # UUIDs above are canonicalized before inclusion. This query is read-only and restricted to the isolated Metering DB.
     sql = ("SELECT status,energy_requested_kwh,updated_at FROM session_meter_state "
            f"WHERE session_id='{sid}' AND charger_id='{cid}'")
-    db = run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", "metering_db", "-A", "-t", "-F", "|", "-c", sql])
+    db = run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", "metering_db", "-A", "-t", "-F", "|", "-c", sql])
     fields = db.stdout.strip().split("|")
     start = datetime.fromisoformat(evidence["startedAt"].replace("Z", "+00:00"))
     end = datetime.fromisoformat(evidence["finishedAt"].replace("Z", "+00:00"))

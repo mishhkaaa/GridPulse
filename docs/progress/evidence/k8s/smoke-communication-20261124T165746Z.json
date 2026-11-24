@@ -1,0 +1,56 @@
+{
+ "section": "communication",
+ "finishedAt": "2026-11-24T16:57:46.977458+00:00",
+ "passed": 5,
+ "total": 8,
+ "checks": [
+  {
+   "section": "communication",
+   "check": "session created through the authenticated gateway reached CHARGING (allocation -> grid reserve -> station claim -> confirm)",
+   "status": "PASS",
+   "detail": "session 39c4f982-d471-4cd4-a9cd-1af0dc5822f1 status CHARGING"
+  },
+  {
+   "section": "communication",
+   "check": "SYNC: Allocation's REST client counter for POST /api/v1/reservations increased",
+   "status": "PASS",
+   "detail": "0 -> 1 (client, in allocation-service pod)"
+  },
+  {
+   "section": "communication",
+   "check": "SYNC: Grid Capacity's server counter for POST /api/v1/reservations increased by the same calls",
+   "status": "PASS",
+   "detail": "0 -> 1 (server, in grid-capacity-service pod)"
+  },
+  {
+   "section": "communication",
+   "check": "SYNC result: the reservation exists in Grid's database (owner) and Allocation recorded the decision in its own",
+   "status": "FAIL",
+   "detail": "grid_db reservation ; allocation_db allocation "
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC producer: Session's outbox holds charging.started for the session, published to Kafka",
+   "status": "FAIL",
+   "detail": ""
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC consumer + result: Metering created its session context (its own database) after consuming charging.started",
+   "status": "FAIL",
+   "detail": "metering_db.session_context rows for the session: "
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC wire evidence: the charging.started record is on topic gridpulse.session.events.v1 (key, headers incl. traceparent/correlation, payload)",
+   "status": "PASS",
+   "detail": "traceparent:00-8d167a86b4613853e50a0eeb42f73bb3-48648d6ed9c36e18-01,x-correlation-id:39c4f982-d471-4cd4-a9cd-1af0dc5822f1,x-event-id:d0d97262-a2bc-4b54-bd49-c6ab74db443f,x-event-type:charging.started\t39c4f982-d471-4cd4-a9cd-1af0dc5822f1\t{\"eventId\": \"d0d97262-a2bc-4b54-bd49-c6ab74db443f\", \"payload\": {\"feederId\": \"1e2abed7-7938-4213-9833-72a1814b44a8\", \"chargerId\": \"b03eed57-1054-4d55-966a-6b7eac0002c1\", \"sessionId\": \"39c4f982-d471-4cd4-a9cd-1af0dc5822f1\", \"startedAt\": \"2026-11-24T16:56:34.460933480Z\", \"stationId\": \"18e72e01-cf19-4200-a69a-b98cc001f955\", \"vehicleId\": \"ada7729d-9e0f-4e22-981c-ed8"
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC correlation: the event carries the correlation id (= session id) and the W3C trace context",
+   "status": "PASS",
+   "detail": "see wire evidence"
+  }
+ ]
+}

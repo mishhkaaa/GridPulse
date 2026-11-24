@@ -73,13 +73,21 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityWebFilterChain chain(ServerHttpSecurity http) {
+    SecurityWebFilterChain chain(ServerHttpSecurity http, @org.springframework.beans.factory.annotation.Value("${management.server.port:8090}") int managementPort) {
+        // Health/metrics are served on the separate management port (not routed, not in the Kubernetes Service): probes and Prometheus need no token there.
+        // The same paths on the PUBLIC port stay behind authentication (and are not routed anyway).
+        org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher mgmt = ex -> {
+            var addr = ex.getRequest().getLocalAddress();
+            boolean onMgmt = addr != null && addr.getPort() == managementPort && ex.getRequest().getPath().value().startsWith("/actuator/");
+            return onMgmt ? org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.match() : org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.notMatch();
+        };
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)          // bearer tokens in a header, no cookies
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .logout(ServerHttpSecurity.LogoutSpec::disable)
                 .authorizeExchange(a -> a
+                        .matchers(mgmt).permitAll()
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/auth/verify-admin").hasRole("ADMIN")

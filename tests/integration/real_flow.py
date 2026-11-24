@@ -10,6 +10,9 @@ Result: docs/progress/evidence/real-flow-<UTC>.json (machine readable). Exit cod
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import json
 import os
 import shutil
@@ -31,6 +34,8 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[2]
 U = {"vehicle": "http://127.0.0.1:8081", "station": "http://127.0.0.1:8082", "grid": "http://127.0.0.1:8083", "allocation": "http://127.0.0.1:8084",
      "session": "http://127.0.0.1:8085", "metering": "http://127.0.0.1:8086", "incident": "http://127.0.0.1:8087"}
+if os.environ.get("GRIDPULSE_RUNTIME", "").lower() == "k8s":   # Minikube: the gateway (port-forwarded to 8080) is the only HTTP entry point
+    U = {k: "http://127.0.0.1:8080" for k in U}
 DOCKER = shutil.which("docker") or r"C:\Users\mishk\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe"
 TOPICS = ["vehicle", "station", "grid", "allocation", "session", "incident"]
 ALLOWED = {("REQUESTED", "RESERVED"), ("REQUESTED", "WAITING"), ("REQUESTED", "FAILED"), ("WAITING", "RESERVED"), ("WAITING", "FAILED"), ("RESERVED", "CHARGING"),
@@ -53,7 +58,7 @@ def get(svc, path, **params):
 
 
 def psql(db: str, sql: str) -> str:
-    r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=30)
     return r.stdout.strip() if r.returncode == 0 else f"ERR:{r.stderr.strip()[:120]}"
 
 
@@ -103,15 +108,19 @@ def main() -> int:
     stamp = started.strftime("%Y%m%dT%H%M%SZ")
     run_dir = ROOT / "tests" / "integration" / "results" / f"real-flow-{stamp}"
     print("0. health of all seven REAL services (no stubs)")
-    for name, url in U.items():
+    for name, url in ([] if os.environ.get("GRIDPULSE_RUNTIME", "").lower() == "k8s" else U.items()):
         d = http.get(url + "/actuator/health").json()
         check("0", f"{name} UP", d.get("status") == "UP", url)
+    if os.environ.get("GRIDPULSE_RUNTIME", "").lower() == "k8s":
+        pods = subprocess.run(["kubectl", "-n", "gridpulse", "get", "pods", "--field-selector=status.phase=Running", "-o", "jsonpath={range .items[*]}{.metadata.name}={.status.containerStatuses[0].ready} {end}"], capture_output=True, text=True).stdout
+        check("0", "all gridpulse pods Ready (kubectl)", pods.strip() != "" and "=false" not in pods, pods[:200])
     if any(c["status"] == "FAIL" for c in checks):
         print("stack not healthy: bash scripts/infra-up.sh && bash scripts/stack-up.sh --fast", file=sys.stderr)
         return 2
     # No stub may be answering: the real Grid exposes the audit endpoint and a Prometheus actuator, the stub does not.
-    check("0", "ports 8083/8085 are the real Spring services (not tests/stubs/p1_stubs.py)", "gridpulse" in http.get(U["grid"] + "/actuator/prometheus").text
-          and "gridpulse" in http.get(U["session"] + "/actuator/prometheus").text)
+    if os.environ.get("GRIDPULSE_RUNTIME", "").lower() != "k8s":
+        check("0", "ports 8083/8085 are the real Spring services (not tests/stubs/p1_stubs.py)", "gridpulse" in http.get(U["grid"] + "/actuator/prometheus").text
+              and "gridpulse" in http.get(U["session"] + "/actuator/prometheus").text)
 
     print("1-4,8-9. simulator scenario real-flow.json (deterministic, ~70 s)")
     p = subprocess.run([sys.executable, "-m", "gridpulse_sim", "run", str(SCENARIO), "--out", str(run_dir / "sim"), "--drain-sec", "60"],
@@ -240,7 +249,7 @@ def main() -> int:
     dlq = {}
     for t in TOPICS + ["telemetry.raw", "metering.progress"]:
         name = f"gridpulse.{t}.v1.dlq" if "." in t else f"gridpulse.{t}.events.v1.dlq"
-        r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", "/opt/kafka/bin/kafka-get-offsets.sh", "--bootstrap-server", "kafka:19092", "--topic", name], capture_output=True, text=True, timeout=240,
+        r = subprocess.run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-get-offsets.sh", "--bootstrap-server", "kafka:19092", "--topic", name], capture_output=True, text=True, timeout=240,
                            env={**os.environ, "MSYS_NO_PATHCONV": "1"})
         dlq[name] = sum(int(l.split(":")[-1]) for l in r.stdout.splitlines() if l.count(":") >= 2)
     print("   DLQ end offsets (cumulative, includes earlier runs):", {k.split('.')[1]: v for k, v in dlq.items() if v})

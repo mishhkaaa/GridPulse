@@ -11,6 +11,9 @@ Evidence: docs/progress/evidence/real-idempotency-<UTC>.json. Exit 0 only if eve
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import glob
 import json
 import os
@@ -40,14 +43,14 @@ http = httpx.Client(auth=GatewayAuth(), timeout=60.0)
 
 
 def psql(db, sql):
-    r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=60)
+    r = subprocess.run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=60)
     return r.stdout.strip() if r.returncode == 0 else "ERR:" + r.stderr[:100]
 
 
 def lag_total() -> int | None:
     total = 0
     for g in GROUPS:
-        r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", g],
+        r = subprocess.run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", g],
                            capture_output=True, text=True, timeout=60)
         for line in r.stdout.splitlines():
             p = line.split()

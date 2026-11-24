@@ -9,6 +9,9 @@ Every check returns a CheckResult with an explicit ``status``:
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import json
 import os
 import re
@@ -92,7 +95,7 @@ def metric(env: Env, svc: str, name: str, **labels: str) -> float:
 
 def kafka_group_lag(group: str) -> dict[str, Any]:
     """Consumer-group lag per topic via the broker container's own CLI (read-only)."""
-    p = subprocess.run(["docker", "exec", KAFKA_CONTAINER, "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
+    p = subprocess.run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
                        capture_output=True, text=True, timeout=30)
     lag: dict[str, int] = {}
     for line in p.stdout.splitlines():
@@ -264,7 +267,7 @@ POSTGRES_CONTAINER = os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgr
 
 
 def psql(db: str, sql: str, timeout: int = 60) -> str:
-    p = subprocess.run(["docker", "exec", POSTGRES_CONTAINER, "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=timeout)
     if p.returncode != 0:
         raise RuntimeError(f"psql {db}: {p.stderr.strip()[:200]}")
     return p.stdout.strip()

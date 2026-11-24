@@ -1,0 +1,194 @@
+{
+ "section": "deployment",
+ "finishedAt": "2026-11-24T16:50:29.215314+00:00",
+ "passed": 31,
+ "total": 31,
+ "checks": [
+  {
+   "section": "deployment",
+   "check": "Minikube node Ready",
+   "status": "PASS",
+   "detail": "minikube v1.37.0"
+  },
+  {
+   "section": "deployment",
+   "check": "namespace gridpulse exists",
+   "status": "PASS",
+   "detail": ""
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/postgres available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/kafka available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/redis available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/discovery-server available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/api-gateway available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/frontend available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/vehicle-service available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/station-service available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/grid-capacity-service available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/allocation-service available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/charging-session-service available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/metering-service available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "deployment/incident-recovery-service available and Ready",
+   "status": "PASS",
+   "detail": "1/1"
+  },
+  {
+   "section": "deployment",
+   "check": "every Pod is Running and Ready (completed Job pods excluded)",
+   "status": "PASS",
+   "detail": "14 pods; not ready: []"
+  },
+  {
+   "section": "deployment",
+   "check": "all Services are ClusterIP (nothing exposed outside the cluster)",
+   "status": "PASS",
+   "detail": "{'allocation-service': 'ClusterIP', 'api-gateway': 'ClusterIP', 'charging-session-service': 'ClusterIP', 'discovery-server': 'ClusterIP', 'frontend': 'ClusterIP', 'grid-capacity-service': 'ClusterIP', 'incident-recovery-service': 'ClusterIP', 'kafka': 'ClusterIP', 'metering-service': 'ClusterIP', 'postgres': 'ClusterIP', 'redis': 'ClusterIP', 'station-service': 'ClusterIP', 'vehicle-service': 'ClusterIP'}"
+  },
+  {
+   "section": "deployment",
+   "check": "a Service exists for each of the 7 business services + gateway + Eureka + frontend",
+   "status": "PASS",
+   "detail": "13 services"
+  },
+  {
+   "section": "deployment",
+   "check": "persistent volumes Bound (postgres-data, kafka-data)",
+   "status": "PASS",
+   "detail": "{'kafka-data': 'Bound', 'postgres-data': 'Bound'}"
+  },
+  {
+   "section": "deployment",
+   "check": "resource requests/limits and startup+readiness+liveness probes on every Deployment",
+   "status": "PASS",
+   "detail": "missing: []"
+  },
+  {
+   "section": "deployment",
+   "check": "vehicle_db: Flyway migrations applied, none failed",
+   "status": "PASS",
+   "detail": "1 migrations, 0 failed"
+  },
+  {
+   "section": "deployment",
+   "check": "station_db: Flyway migrations applied, none failed",
+   "status": "PASS",
+   "detail": "1 migrations, 0 failed"
+  },
+  {
+   "section": "deployment",
+   "check": "grid_db: Flyway migrations applied, none failed",
+   "status": "PASS",
+   "detail": "1 migrations, 0 failed"
+  },
+  {
+   "section": "deployment",
+   "check": "allocation_db: Flyway migrations applied, none failed",
+   "status": "PASS",
+   "detail": "1 migrations, 0 failed"
+  },
+  {
+   "section": "deployment",
+   "check": "session_db: Flyway migrations applied, none failed",
+   "status": "PASS",
+   "detail": "1 migrations, 0 failed"
+  },
+  {
+   "section": "deployment",
+   "check": "metering_db: Flyway migrations applied, none failed",
+   "status": "PASS",
+   "detail": "1 migrations, 0 failed"
+  },
+  {
+   "section": "deployment",
+   "check": "incident_db: Flyway migrations applied, none failed",
+   "status": "PASS",
+   "detail": "2 migrations, 0 failed"
+  },
+  {
+   "section": "deployment",
+   "check": "Kafka topics initialised (16 expected)",
+   "status": "PASS",
+   "detail": "missing: []"
+  },
+  {
+   "section": "deployment",
+   "check": "Eureka: 7 business services + gateway registered UP",
+   "status": "PASS",
+   "detail": "{'ALLOCATION-SERVICE': ['UP'], 'API-GATEWAY': ['UP'], 'CHARGING-SESSION-SERVICE': ['UP'], 'GRID-CAPACITY-SERVICE': ['UP'], 'INCIDENT-RECOVERY-SERVICE': ['UP'], 'METERING-SERVICE': ['UP'], 'STATION-SERVICE': ['UP'], 'VEHICLE-SERVICE': ['UP']}"
+  },
+  {
+   "section": "deployment",
+   "check": "frontend reachable (port-forward) and serves the app shell",
+   "status": "PASS",
+   "detail": "HTTP 200"
+  },
+  {
+   "section": "deployment",
+   "check": "frontend proxy -> gateway: unauthenticated API call is answered 401 by the gateway",
+   "status": "PASS",
+   "detail": "HTTP 401"
+  }
+ ]
+}

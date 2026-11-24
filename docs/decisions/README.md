@@ -19,11 +19,12 @@ An ADR records one significant, hard-to-reverse decision: **context, decision, a
 | [0008](0008-metering-on-plain-postgresql.md) | Metering on plain PostgreSQL with range partitioning |
 | [0009](0009-telemetry-via-kafka-from-devices.md) | Telemetry enters via Kafka from simulated devices |
 | [0010](0010-redis-scope.md) | Redis only for ephemeral, rebuildable state |
-| [0011](0011-no-authentication-in-mvp.md) | No authentication/authorization in the MVP |
+| [0011](0011-no-authentication-in-mvp.md) | No authentication/authorization in the MVP (**superseded by 0020**) |
 | [0012](0012-platform-starter-not-domain-library.md) | Small platform library instead of a shared domain model |
 | [0013](0013-topics-per-aggregate-stream.md) | One Kafka topic per aggregate stream, JSON without a schema registry |
 | [0014](0014-curtailment-inside-grid-transaction.md) | Capacity curtailment executes inside the Grid transaction |
 | [0015](0015-static-prometheus-direct-otlp.md) | Static Prometheus scrape config and direct OTLP export (no OTel Collector) |
 | [0019](0019-align-person1-services-to-boot4-keep-jpa.md) | Align Person 1's services to Boot 4.0.9 and keep JPA |
+| [0020](0020-gateway-jwt-authentication-and-kubernetes-deployment.md) | Gateway JWT authentication and Kubernetes (Minikube) deployment |
 
 Human decisions still open: [open-decisions.md](open-decisions.md).

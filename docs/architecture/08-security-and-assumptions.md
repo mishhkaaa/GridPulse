@@ -1,14 +1,16 @@
 # 08 - Security and Assumptions
 
-## 1. Security posture (MVP)
-GridPulse is a local/lab simulation. **No authentication or authorization is implemented** ([ADR-0011](../decisions/0011-no-authentication-in-mvp.md)); this is a conscious scope decision, not an oversight. Compensating assumptions:
+## 1. Security posture
+Since [ADR-0020](../decisions/0020-gateway-jwt-authentication-and-kubernetes-deployment.md) (which supersedes ADR-0011) **the API gateway authenticates and authorizes every business request**: `POST /api/v1/auth/login` issues a short-lived HS256 JWT (BCrypt-checked credentials from the environment, roles `OPERATOR` and `ADMIN`); the gateway validates signature, expiry, issuer and audience; missing/invalid/expired tokens get `401`, insufficient roles `403` (problem+json). Business services do **not** authenticate: they are reachable only through the gateway (ClusterIP Services in Kubernetes, no external exposure; direct host ports exist only in the host-process development mode).
 
 | Assumption | Consequence |
 |---|---|
-| All components run on one developer machine / trusted lab network | Plain HTTP, plain-text Kafka, no mTLS |
-| The gateway is the only entry point meant for clients; service ports are bound for development convenience | In any shared deployment bind service ports to localhost/internal network only |
+| The cluster network inside the namespace is trusted (A-8) | Plain HTTP and plain-text Kafka between pods; no mTLS; NetworkPolicies are defence in depth and only enforced when the CNI supports them |
 | Only simulated data; no personal data | `registrationNumber` values are fictitious. No PII is stored. |
-| Admin/chaos endpoints (`/stations/{id}/offline`, `/feeders/{id}/capacity`, replay) are open | They exist for fault injection. Production would put them behind an `ADMIN` role. |
+| Two development accounts provisioned from environment variables | No user store, no password reset, no token revocation before `exp`, no lockout (BCrypt cost 10 only); documented in KNOWN-LIMITATIONS |
+| TLS terminates nowhere | Local access through `kubectl port-forward` on 127.0.0.1; tokens would be sniffable on an untrusted network |
+
+Public paths: `POST /api/v1/auth/login` and CORS preflight. Admin-only (`ADMIN` role): DLQ, replays, reconciliation, station offline/online, charger fault/recover, incident resolve, feeder capacity change. The previous `X-Admin-Token` mechanism no longer exists.
 
 ## 2. Hygiene that **is** required now
 - Secrets only via environment / `.env` (git-ignored); `.env.example` has placeholders only. Never commit credentials; CI has none.
@@ -19,7 +21,7 @@ GridPulse is a local/lab simulation. **No authentication or authorization is imp
 - Dependency hygiene: use the Spring Boot / Spring Cloud BOMs; enable Dependabot later (stretch). Docker images pinned to explicit tags.
 
 ## 3. Path to real security (documented, not built)
-Gateway validates JWT (OIDC provider), roles `OPERATOR`, `ADMIN`, `DEVICE`; services trust gateway-signed headers only on the internal network; Kafka SASL/TLS and per-service ACLs by topic ownership; DB credentials from a secret manager. None of this changes service boundaries or contracts except adding `Authorization` and 401/403 responses.
+An OIDC provider instead of two env-provisioned accounts, `DEVICE` role for telemetry producers, token revocation, TLS; Kafka SASL/TLS and per-service ACLs by topic ownership; DB credentials from a secret manager. None of this changes service boundaries or contracts except adding `Authorization` and 401/403 responses.
 
 ## 4. Global assumptions (referenced by other documents)
 
@@ -32,6 +34,7 @@ Gateway validates JWT (OIDC provider), roles `OPERATOR`, `ADMIN`, `DEVICE`; serv
 | A-5 | One Grid Capacity Service instance in the MVP; multiple instances are safe by design (row locks) but are not part of the baseline experiments. |
 | A-6 | The laptop has 16 GB RAM: the whole stack is sized for that (JVM `-Xmx` 256-384 MB per service, infra containers capped in compose). |
 | A-7 | Only the versions in [ADR-0002](../decisions/0002-technology-baseline.md) are supported. |
+| A-8 | Traffic inside the cluster/compose network between pods and to Kafka/PostgreSQL is trusted and unencrypted; authentication happens at the gateway only ([ADR-0020](../decisions/0020-gateway-jwt-authentication-and-kubernetes-deployment.md)). |
 
 ## 5. Unresolved items
 Tracked in [open-decisions.md](../decisions/open-decisions.md).

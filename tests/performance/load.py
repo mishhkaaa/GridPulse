@@ -19,6 +19,9 @@ steps.csv and PNG plots. Nothing here invents numbers: every figure is computed 
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import argparse
 import asyncio
 import csv
@@ -378,7 +381,7 @@ def peak(samples: list[dict], prefix: str) -> dict:
 
 
 def psql(sql: str, db: str = "session_db") -> str:
-    r = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=120)
+    r = subprocess.run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
         raise RuntimeError(r.stderr[:200])
     return r.stdout.strip()

@@ -14,6 +14,9 @@ NOTE: the poison record is also dead-lettered by any other service that consumes
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import json
 import os
 import shutil
@@ -35,7 +38,7 @@ BOOT = "127.0.0.1:9092"
 
 
 def lag(group: str) -> int | None:
-    r = subprocess.run([DOCKER, "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
+    r = subprocess.run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
                        capture_output=True, text=True, timeout=60)
     total, seen = 0, False
     for line in r.stdout.splitlines():

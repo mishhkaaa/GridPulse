@@ -1,0 +1,33 @@
+# Core GridPulse on Kubernetes (Minikube): namespace + infrastructure + 7 business services + Eureka + gateway + frontend.
+# Build/apply with the load restrictor off because the ConfigMaps reuse the Compose init scripts instead of copies:
+#   kubectl kustomize --load-restrictor=LoadRestrictionsNone infrastructure/kubernetes/base | kubectl apply -f -      (scripts/k8s-up.sh does this)
+# The Secret `gridpulse-secrets` is created by scripts/k8s-up.sh from .env (see secrets.example.yaml); observability is the optional overlay observability/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gridpulse
+resources:
+  - namespace.yaml
+  - infra/postgres.yaml
+  - infra/redis.yaml
+  - infra/kafka.yaml
+  - apps/discovery-server.yaml
+  - apps/api-gateway.yaml
+  - apps/vehicle-service.yaml
+  - apps/station-service.yaml
+  - apps/grid-capacity-service.yaml
+  - apps/allocation-service.yaml
+  - apps/charging-session-service.yaml
+  - apps/metering-service.yaml
+  - apps/incident-recovery-service.yaml
+  - apps/frontend.yaml
+  - network-policies.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: postgres-init
+    files:
+      - 01-create-databases.sh=../../database/init/01-create-databases.sh
+  - name: kafka-topics
+    files:
+      - create-topics.sh=../../kafka/create-topics.sh
+      - topics.tsv=../../kafka/topics.tsv

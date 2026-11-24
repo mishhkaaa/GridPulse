@@ -73,7 +73,22 @@ components:
         errors:
           type: array
           items: { $ref: "#/components/schemas/FieldError" }
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Required on every request made THROUGH THE GATEWAY (ADR-0020). Obtain a token with POST /api/v1/auth/login (see gateway-auth.yaml).
+        The per-service specs in this folder describe the service-internal API; the gateway adds this requirement to all of their paths.
+        Operational endpoints (dlq, replays, reconciliation, station offline/online, charger fault/recover, incident resolve, feeder capacity change) need the ADMIN role.
   responses:
+    Unauthorized:
+      description: Missing, malformed, expired or wrongly signed bearer token (UNAUTHENTICATED), returned by the gateway with WWW-Authenticate Bearer.
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Forbidden:
+      description: Valid token but the role is insufficient for this operation (FORBIDDEN), returned by the gateway.
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
     BadRequest:
       description: Validation failed (VALIDATION_FAILED).
       content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }

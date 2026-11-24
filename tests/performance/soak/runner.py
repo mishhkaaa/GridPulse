@@ -2,6 +2,9 @@
 """Run a scenario and record soak observations; a short run is not a soak verdict."""
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import argparse
 import json
 import os
@@ -91,7 +94,7 @@ def database_sizes() -> dict:
     result = {}
     for db in DATABASES:
         try:
-            p = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", "psql", "-U", "postgres", "-d", db,
+            p = subprocess.run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", db,
                                 "-A", "-t", "-F", "|", "-c", sql], capture_output=True, text=True, timeout=30)
             if p.returncode:
                 result[db] = {"status": "PENDING", "error": p.stderr.strip()}
@@ -128,7 +131,7 @@ def kafka_group_lags() -> dict:
     result = {}
     for group in GROUPS:
         try:
-            p = subprocess.run(["docker", "exec", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh",
+            p = subprocess.run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-consumer-groups.sh",
                                 "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
                                capture_output=True, text=True, timeout=30)
             if p.returncode:

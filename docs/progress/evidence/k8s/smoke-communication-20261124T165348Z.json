@@ -1,0 +1,14 @@
+{
+ "section": "communication",
+ "finishedAt": "2026-11-24T16:53:48.915338+00:00",
+ "passed": 0,
+ "total": 1,
+ "checks": [
+  {
+   "section": "communication",
+   "check": "section crashed: HTTPStatusError",
+   "status": "FAIL",
+   "detail": "Client error '400 Bad Request' for url 'http://127.0.0.1:62162/api/v1/stations'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+  }
+ ]
+}

@@ -9,6 +9,9 @@ Refuses to run against the development project. Writes docs/progress/evidence/en
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import argparse
 import json
 import os
@@ -27,7 +30,7 @@ BUSINESS = {"vehicle_db": ["vehicles"], "station_db": ["stations", "chargers", "
 
 
 def psql(db: str, sql: str) -> str:
-    p = subprocess.run(["docker", "exec", PG, "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=60)
+    p = subprocess.run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", db, "-Atc", sql], capture_output=True, text=True, timeout=60)
     if p.returncode != 0:
         raise RuntimeError(f"{db}: {p.stderr.strip()[:160]}")
     return p.stdout.strip()
