@@ -41,8 +41,9 @@ spec:
           image: prom/prometheus:v3.15.1
           args: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=3d", "--web.enable-lifecycle"]
           ports: [{ name: http, containerPort: 9090 }]
-          readinessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5 }
-          livenessProbe: { httpGet: { path: /-/healthy, port: http }, periodSeconds: 15 }
+          startupProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5, timeoutSeconds: 3 }
+          livenessProbe: { httpGet: { path: /-/healthy, port: http }, periodSeconds: 15, timeoutSeconds: 5, failureThreshold: 5 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { cpu: 500m, memory: 384Mi }
@@ -94,7 +95,9 @@ spec:
           ports:
             - { name: query, containerPort: 3200 }
             - { name: otlp-http, containerPort: 4318 }
-          readinessProbe: { httpGet: { path: /ready, port: query }, periodSeconds: 5, initialDelaySeconds: 10 }
+          startupProbe: { httpGet: { path: /ready, port: query }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /ready, port: query }, periodSeconds: 5, timeoutSeconds: 3 }
+          livenessProbe: { tcpSocket: { port: query }, periodSeconds: 15, timeoutSeconds: 5, failureThreshold: 5 }
           resources:
             requests: { cpu: 50m, memory: 256Mi }
             limits: { cpu: "1", memory: 1Gi }     # 512 MiB was OOM-killed under trace load (see DEPLOYMENT-VERIFICATION)
@@ -141,7 +144,9 @@ spec:
             - name: GF_SECURITY_ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: gridpulse-secrets, key: GRAFANA_ADMIN_PASSWORD } }
             - { name: GF_USERS_ALLOW_SIGN_UP, value: "false" }
-          readinessProbe: { httpGet: { path: /api/health, port: http }, periodSeconds: 5, initialDelaySeconds: 10 }
+          startupProbe: { httpGet: { path: /api/health, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /api/health, port: http }, periodSeconds: 5, timeoutSeconds: 3 }
+          livenessProbe: { httpGet: { path: /api/health, port: http }, periodSeconds: 15, timeoutSeconds: 5, failureThreshold: 5 }
           resources:
             requests: { cpu: 50m, memory: 160Mi }
             limits: { cpu: 500m, memory: 384Mi }

@@ -38,7 +38,15 @@ bash scripts/stack-down.sh                        # stop the local processes
 # B. Containers: everything in Docker Compose
 bash scripts/compose-up.sh full --build           # UI http://localhost:5173, gateway :8080, Eureka :8761, Grafana :3000
 bash scripts/compose-up.sh down                   # safe shutdown: removes containers, KEEPS all data volumes
+
+# C. Kubernetes (Minikube, namespace gridpulse) - the evaluation deployment
+bash scripts/k8s-up.sh --build                    # Minikube (docker driver) + images + manifests; first start is slow (image pulls)
+bash scripts/k8s-smoke.sh                         # deployment, database isolation, security, sync+async communication
+python tests/k8s/resilience.py                    # Allocation outage + Pod self-healing
+kubectl -n gridpulse port-forward svc/api-gateway 8080:8080   # and svc/frontend 5173:80; nothing else is exposed
+bash scripts/k8s-down.sh                          # stop (data kept)
 ```
+**Authentication (ADR-0020):** every request through the gateway needs a bearer token from `POST /api/v1/auth/login`. Development accounts are provisioned from `.env` (`GRIDPULSE_OPERATOR_PASSWORD`, `GRIDPULSE_ADMIN_PASSWORD`, `GRIDPULSE_JWT_SECRET`; see `.env.example`); the UI shows a login page and the test/simulator tools log in themselves. Rubric evidence and demo: [docs/final/EVALUATION-RUBRIC.md](docs/final/EVALUATION-RUBRIC.md), [docs/final/RUBRIC-DEMO-GUIDE.md](docs/final/RUBRIC-DEMO-GUIDE.md). Kubernetes details: [infrastructure/kubernetes/README.md](infrastructure/kubernetes/README.md).
 Details, port overrides and troubleshooting: [docs/development/real-stack-runbook.md](docs/development/real-stack-runbook.md), [docs/development/local-setup.md](docs/development/local-setup.md).
 
 ## Verify it

@@ -25,5 +25,3 @@ scrape_configs:
     static_configs:
       - { targets: ["api-gateway-management:8090"], labels: { service: api-gateway } }    # management port, not the public :8080
       - { targets: ["discovery-server:8761"], labels: { service: discovery-server } }
-
-    static_configs:
