@@ -128,4 +128,13 @@ class GatewayRoutingTest {
         client().get().uri("/internal/anything").exchange().expectStatus().isNotFound()
                 .expectBody().jsonPath("$.code").isEqualTo("NOT_FOUND");
     }
+
+    @Test
+    void everyKindOfUnreachableBackendIsA503NotA502() {
+        assertThat(GatewayErrors.unreachable(new RuntimeException(new java.net.NoRouteToHostException("No route to host")))).isTrue();
+        assertThat(GatewayErrors.unreachable(new RuntimeException(new java.net.ConnectException("refused")))).isTrue();
+        assertThat(GatewayErrors.unreachable(new RuntimeException(new java.net.UnknownHostException("gone")))).isTrue();
+        assertThat(GatewayErrors.unreachable(new RuntimeException(new java.io.IOException("Connection reset by peer")))).isTrue();
+        assertThat(GatewayErrors.unreachable(new IllegalStateException("some other bug"))).isFalse();
+    }
 }

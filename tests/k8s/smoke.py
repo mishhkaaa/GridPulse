@@ -65,7 +65,7 @@ def free_port() -> int:
 def forward(target: str, remote: int):
     """kubectl port-forward <target> <free local port>:<remote>; yields the local port."""
     port = free_port()
-    p = subprocess.Popen([KUBECTL, "-n", NS, "port-forward", "--address", "127.0.0.1", target, f"{port}:{remote}"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    p = subprocess.Popen([KUBECTL, "-n", NS, "port-forward", "--address", "127.0.0.1", target, f"{port}:{remote}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(60):
             try:

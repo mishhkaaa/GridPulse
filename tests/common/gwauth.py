@@ -27,7 +27,7 @@ class GatewayAuth(httpx.Auth):
     requires_response_body = False
 
     def __init__(self, gateway_url: str | None = None, username: str | None = None, password: str | None = None):
-        self.gateway = (gateway_url or GATEWAY_URL).rstrip("/")
+        self.gateway = (gateway_url or os.environ.get("GRIDPULSE_GATEWAY_URL") or GATEWAY_URL).rstrip("/")
         g = urlparse(self.gateway)
         self._host, self._port = g.hostname, g.port or (443 if g.scheme == "https" else 80)
         self.username = username or os.environ.get("GRIDPULSE_CLIENT_USER") or os.environ.get("GRIDPULSE_ADMIN_USER", "admin")
