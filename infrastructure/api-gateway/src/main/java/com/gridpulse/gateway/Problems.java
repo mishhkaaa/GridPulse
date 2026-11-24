@@ -7,10 +7,10 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /** RFC 9457 problem+json writer with a stable machine-readable code (docs/contracts/error-handling.md). */
-final class Problems {
+public final class Problems {
     private Problems() {}
 
-    static Mono<Void> write(ServerWebExchange ex, HttpStatusCode status, String code, String title, String detail) {
+    public static Mono<Void> write(ServerWebExchange ex, HttpStatusCode status, String code, String title, String detail) {
         var resp = ex.getResponse();
         if (resp.isCommitted()) {
             return Mono.error(new IllegalStateException(title));

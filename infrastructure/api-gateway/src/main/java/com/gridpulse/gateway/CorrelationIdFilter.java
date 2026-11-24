@@ -25,7 +25,7 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
         return chain.filter(exchange.mutate().request(mutated).build());
     }
 
-    static boolean isUuid(String s) {
+    public static boolean isUuid(String s) {
         if (s == null || s.length() != 36) return false;
         try {
             UUID.fromString(s);

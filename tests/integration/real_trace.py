@@ -21,9 +21,13 @@ from pathlib import Path
 
 import httpx
 
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 ROOT = Path(__file__).resolve().parents[2]
 GW, TEMPO = "http://127.0.0.1:8080", "http://127.0.0.1:3200"
-http = httpx.Client(timeout=60.0)
+http = httpx.Client(auth=GatewayAuth(), timeout=60.0)
 
 
 def post(path, body, headers=None):

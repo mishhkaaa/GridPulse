@@ -15,6 +15,10 @@ from pathlib import Path
 
 import httpx
 
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 from analysis import analyze
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -232,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     samples, checks = [], []
     started = time.monotonic()
     exit_code = None
-    with (out / "simulator.log").open("w", encoding="utf-8") as log, httpx.Client(timeout=10) as client:
+    with (out / "simulator.log").open("w", encoding="utf-8") as log, httpx.Client(auth=GatewayAuth(), timeout=10) as client:
         proc = subprocess.Popen(command, cwd=ROOT / "simulator", stdout=log, stderr=subprocess.STDOUT)
         try:
             next_sample = next_check = started

@@ -38,6 +38,10 @@ from pathlib import Path
 
 import httpx
 
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "tests/performance/results"
 FIXTURE = RESULTS / "fixture.json"
@@ -82,7 +86,7 @@ def cmd_fixture(a) -> int:
     nv, ns, nc, kw = PRESETS[a.preset] if a.preset else (a.vehicles, a.stations, a.chargers, a.feeder_kw)
     rng = random.Random(a.seed)
     tag = f"S{a.seed}"
-    c = httpx.Client(timeout=60.0)
+    c = httpx.Client(auth=GatewayAuth(), timeout=60.0)
     feeder = api_post(c, "/api/v1/feeders", {"name": f"Perf Feeder {tag}", "capacityKw": kw})
     stations = []
     for i in range(ns):
@@ -123,7 +127,7 @@ class Sampler(threading.Thread):
         self.t0 = time.time()
 
     def run(self) -> None:
-        c = httpx.Client(timeout=10.0)
+        c = httpx.Client(auth=GatewayAuth(), timeout=10.0)
         while not self.stop_flag.is_set():
             t = time.time() - self.t0
             row: dict = {"t": round(t, 1)}
@@ -154,7 +158,7 @@ class Heartbeats(threading.Thread):
         self.stop_flag = threading.Event()
 
     def run(self) -> None:
-        c = httpx.Client(timeout=10.0)
+        c = httpx.Client(auth=GatewayAuth(), timeout=10.0)
         while not self.stop_flag.is_set():
             for s in self.stations:
                 try:
@@ -230,7 +234,7 @@ async def run_plan(fx: dict, plan: list[tuple[str, float, float]], stop_when=Non
     random.Random(7).shuffle(pool)
     steps: list[Step] = []
     limits = httpx.Limits(max_connections=400, max_keepalive_connections=100)
-    async with httpx.AsyncClient(limits=limits) as client:
+    async with httpx.AsyncClient(auth=GatewayAuth(), limits=limits) as client:
         for name, rate, secs in plan:
             st = Step(name, rate, secs)
             print(f"-- {name}: {rate:g} req/s for {secs:g}s", flush=True)
@@ -496,7 +500,7 @@ def cmd_stress(a) -> int:
 def cmd_cleanup(a) -> int:
     """Cancel every open session of the fixture's vehicles (releases chargers and reservations). Bounded concurrency."""
     fx = load_fixture()
-    c = httpx.Client(timeout=60.0)
+    c = httpx.Client(auth=GatewayAuth(), timeout=60.0)
     vehicles = set(fx["vehicles"])
     open_ids, page = [], 0
     while True:

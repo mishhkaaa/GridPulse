@@ -177,7 +177,9 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
-      GATEWAY_ADMIN_TOKEN: ${GATEWAY_ADMIN_TOKEN:-}
+      GRIDPULSE_JWT_SECRET: ${GRIDPULSE_JWT_SECRET:?set GRIDPULSE_JWT_SECRET in .env (>= 32 chars)}
+      GRIDPULSE_OPERATOR_PASSWORD: ${GRIDPULSE_OPERATOR_PASSWORD:-}
+      GRIDPULSE_ADMIN_PASSWORD: ${GRIDPULSE_ADMIN_PASSWORD:-}
     ports: ["8080:8080"]            # public API; the management port 8090 is NOT published
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:

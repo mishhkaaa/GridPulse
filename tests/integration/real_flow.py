@@ -21,6 +21,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 from confluent_kafka import Consumer
 from jsonschema import Draft202012Validator
 
@@ -32,7 +36,7 @@ TOPICS = ["vehicle", "station", "grid", "allocation", "session", "incident"]
 ALLOWED = {("REQUESTED", "RESERVED"), ("REQUESTED", "WAITING"), ("REQUESTED", "FAILED"), ("WAITING", "RESERVED"), ("WAITING", "FAILED"), ("RESERVED", "CHARGING"),
            ("RESERVED", "WAITING"), ("CHARGING", "PAUSED"), ("CHARGING", "COMPLETED"), ("CHARGING", "WAITING"), ("CHARGING", "FAILED"), ("PAUSED", "CHARGING"),
            ("PAUSED", "WAITING"), ("PAUSED", "FAILED")} | {(s, "CANCELLED") for s in ("REQUESTED", "WAITING", "RESERVED", "CHARGING", "PAUSED")}
-http = httpx.Client(timeout=60.0)
+http = httpx.Client(auth=GatewayAuth(), timeout=60.0)
 checks: list[dict] = []
 ids: dict = {}
 

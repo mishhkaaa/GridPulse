@@ -22,6 +22,7 @@ spring:
             connect-timeout: 2000
             response-timeout: 20s
           default-filters:
+            - RemoveRequestHeader=Authorization   # credentials stop at the gateway; business services never see the token
             # Basic per-client rate limiting (Redis token bucket; Redis is ephemeral, a Redis outage fails OPEN, never blocks traffic).
             - name: RequestRateLimiter
               args:
@@ -73,9 +74,22 @@ eureka:
     lease-expiration-duration-in-seconds: 15
 
 gridpulse:
+  security:
+    # No secret has a default. jwt-secret (>= 32 bytes) is mandatory; an account without password/hash cannot log in.
+    jwt-secret: ${GRIDPULSE_JWT_SECRET:}
+    issuer: ${GRIDPULSE_JWT_ISSUER:gridpulse-gateway}
+    audience: ${GRIDPULSE_JWT_AUDIENCE:gridpulse-api}
+    token-ttl: ${GRIDPULSE_JWT_TTL:30m}
+    operator:
+      username: ${GRIDPULSE_OPERATOR_USER:operator}
+      password-hash: ${GRIDPULSE_OPERATOR_PASSWORD_HASH:}
+      password: ${GRIDPULSE_OPERATOR_PASSWORD:}
+    admin:
+      username: ${GRIDPULSE_ADMIN_USER:admin}
+      password-hash: ${GRIDPULSE_ADMIN_PASSWORD_HASH:}
+      password: ${GRIDPULSE_ADMIN_PASSWORD:}
   gateway:
-    # Operator endpoints (DLQ, reconciliation, replays) need header X-Admin-Token == this value; empty = they are closed.
-    admin-token: ${GATEWAY_ADMIN_TOKEN:}
+    # (the legacy X-Admin-Token mechanism was replaced by ADMIN-role JWTs, ADR-0020)
 
 management:
   server:

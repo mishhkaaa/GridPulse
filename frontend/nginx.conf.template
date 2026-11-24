@@ -14,8 +14,13 @@ server {
     proxy_read_timeout 30s;
   }
 
+  # Token checks for the non-gateway paths below: nginx asks the gateway (the only place that validates JWTs) before proxying.
+  location = /_auth { internal; proxy_pass http://${GATEWAY_UPSTREAM}/api/v1/auth/verify; proxy_pass_request_body off; proxy_set_header Content-Length ""; proxy_set_header Authorization $http_authorization; }
+  location = /_auth_admin { internal; proxy_pass http://${GATEWAY_UPSTREAM}/api/v1/auth/verify-admin; proxy_pass_request_body off; proxy_set_header Content-Length ""; proxy_set_header Authorization $http_authorization; }
+
   # System Health screen: read-only Prometheus instant queries, nothing else of Prometheus is reachable.
   location = /prom/api/v1/query {
+    auth_request /_auth;
     limit_except GET { deny all; }
     proxy_pass http://${PROMETHEUS_UPSTREAM}/api/v1/query;
   }
@@ -23,6 +28,7 @@ server {
 
   # Simulation control API (local runner with an allow-list; see simulator/gridpulse_sim/control.py).
   location /sim/ {
+    auth_request /_auth_admin;
     rewrite ^/sim/(.*)$ /$1 break;
     proxy_pass http://${SIM_UPSTREAM};
   }

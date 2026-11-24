@@ -23,6 +23,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 from confluent_kafka import Consumer, Producer
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,7 +36,7 @@ U = {"station": "http://127.0.0.1:8082", "grid": "http://127.0.0.1:8083", "alloc
 DBS = ["vehicle_db", "station_db", "grid_db", "allocation_db", "session_db", "metering_db", "incident_db"]
 GROUPS = ["station-service", "grid-capacity-service", "allocation-service", "charging-session-service", "metering-service", "incident-recovery-service"]
 TOPICS = ["vehicle", "station", "grid", "allocation", "session", "incident"]
-http = httpx.Client(timeout=60.0)
+http = httpx.Client(auth=GatewayAuth(), timeout=60.0)
 
 
 def psql(db, sql):

@@ -20,10 +20,14 @@ from pathlib import Path
 
 import httpx
 
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 ROOT = Path(__file__).resolve().parents[2]
 GW = "http://127.0.0.1:8080"
 PROM = "http://127.0.0.1:9090"
-http = httpx.Client(timeout=30.0)
+http = httpx.Client(auth=GatewayAuth(), timeout=30.0)
 checks: list[dict] = []
 
 

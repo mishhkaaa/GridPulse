@@ -69,14 +69,26 @@ class GatewayRoutingTest {
         r.add("GATEWAY_URI_VEHICLE", () -> "http://127.0.0.1:" + vehicle.getAddress().getPort());
         r.add("GATEWAY_URI_INCIDENT", () -> "http://127.0.0.1:" + incident.getAddress().getPort());
         r.add("GATEWAY_URI_STATION", () -> "http://127.0.0.1:" + deadPort);
-        r.add("gridpulse.gateway.admin-token", () -> "s3cret-test-token");
+        r.add("gridpulse.security.jwt-secret", () -> TestTokens.SECRET);
+        r.add("gridpulse.security.operator.password", () -> "op-test-pass");
+        r.add("gridpulse.security.admin.password", () -> "admin-test-pass");
     }
 
     @Value("${local.server.port}")
     int port;
 
     WebTestClient client() {
-        return WebTestClient.bindToServer().baseUrl("http://localhost:" + port).responseTimeout(java.time.Duration.ofSeconds(30)).build();
+        return WebTestClient.bindToServer().baseUrl("http://localhost:" + port).responseTimeout(java.time.Duration.ofSeconds(30))
+                .defaultHeader("Authorization", "Bearer " + adminToken()).build();
+    }
+
+    String adminToken() {
+        var body = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build().post().uri("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"username\":\"admin\",\"password\":\"admin-test-pass\"}")
+                .exchange().expectStatus().isOk().expectBody(String.class).returnResult().getResponseBody();
+        var m = java.util.regex.Pattern.compile("\"accessToken\":\"([^\"]+)\"").matcher(body);
+        assertThat(m.find()).isTrue();
+        return m.group(1);
     }
 
     @Test
@@ -108,11 +120,8 @@ class GatewayRoutingTest {
     }
 
     @Test
-    void operatorEndpointsNeedTheAdminTokenAndInternalPathsAreNeverRouted() {
-        client().get().uri("/api/v1/dlq").exchange().expectStatus().isForbidden()
-                .expectBody().jsonPath("$.code").isEqualTo("FORBIDDEN");
-        client().get().uri("/api/v1/dlq").header("X-Admin-Token", "wrong").exchange().expectStatus().isForbidden();
-        client().get().uri("/api/v1/dlq").header("X-Admin-Token", "s3cret-test-token").exchange().expectStatus().isOk();
+    void internalPathsAreNeverRoutedAndAnAdminTokenReachesTheOperatorEndpoints() {
+        client().get().uri("/api/v1/dlq").exchange().expectStatus().isOk();
         assertThat(incidentSawPath.get()).isEqualTo("/api/v1/dlq");
         // not routed -> 404 problem, never proxied (actuator of the services, arbitrary paths)
         client().get().uri("/actuator/env").exchange().expectStatus().isNotFound();

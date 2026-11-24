@@ -23,6 +23,10 @@ from pathlib import Path
 
 import httpx
 
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 ROOT = Path(__file__).resolve().parents[2]
 GW = "http://127.0.0.1:8080"
 EUREKA = "http://127.0.0.1:8761"
@@ -30,7 +34,7 @@ SERVICES = ["VEHICLE-SERVICE", "STATION-SERVICE", "GRID-CAPACITY-SERVICE", "ALLO
 # (documented prefix from docs/contracts/api-catalog.md, a cheap GET that must be 200, the direct port that serves it)
 ROUTES = [("/api/v1/vehicles", 8081), ("/api/v1/stations", 8082), ("/api/v1/feeders", 8083), ("/api/v1/allocations", 8084), ("/api/v1/sessions", 8085),
           ("/api/v1/metering/readings?sessionId=00000000-0000-4000-8000-000000000000", 8086), ("/api/v1/incidents", 8087)]
-http = httpx.Client(timeout=30.0)
+http = httpx.Client(auth=GatewayAuth(), timeout=30.0)
 checks: list[dict] = []
 
 
@@ -89,8 +93,9 @@ def main() -> int:
 
     print("4. rate limiting / security / errors")
     check("Redis rate limiter is active (X-RateLimit-Remaining header present)", "x-ratelimit-remaining" in r.headers, str({k: v for k, v in r.headers.items() if "ratelimit" in k}))
-    d = http.get(GW + "/api/v1/dlq")
-    check("operator endpoint /api/v1/dlq is closed without a token (403 problem+json)", d.status_code == 403 and d.json().get("code") == "FORBIDDEN", f"{d.status_code} {d.text[:100]}")
+    d = httpx.get(GW + "/api/v1/dlq", timeout=10)
+    check("without a token every business route is 401 problem+json (ADR-0020)", d.status_code == 401 and d.json().get("code") == "UNAUTHENTICATED", f"{d.status_code} {d.text[:100]}")
+    check("with an ADMIN token /api/v1/dlq is reachable", http.get(GW + "/api/v1/dlq").status_code == 200)
     for p in ("/actuator/env", "/actuator/prometheus", "/actuator/health", "/internal/x", "/api/v1/nonexistent"):
         n = http.get(GW + p)
         check(f"{p} is not routed (404 problem+json)", n.status_code == 404 and n.headers.get("content-type", "").startswith("application/problem+json"), f"{n.status_code}")

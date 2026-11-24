@@ -1,4 +1,5 @@
 import type { Page } from './types'
+import { clearSession, currentSession } from '../auth/session'
 
 /** RFC 9457 problem+json as produced by every GridPulse service and the gateway (stable machine-readable `code`). */
 export class ApiError extends Error {
@@ -27,6 +28,8 @@ export interface RequestOptions {
   /** Adds a fresh Idempotency-Key (POST /vehicles|/stations|/feeders|/sessions, contract common.yaml). */
   idempotent?: boolean
   signal?: AbortSignal
+  /** Do not send credentials and do not treat a 401 as an expired session (login itself). */
+  anonymous?: boolean
   query?: Record<string, string | number | boolean | undefined>
 }
 
@@ -43,6 +46,8 @@ export async function request<T>(method: string, path: string, body?: unknown, o
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (opts.idempotent) headers['Idempotency-Key'] = crypto.randomUUID()
+  const session = opts.anonymous ? null : currentSession()
+  if (session) headers.Authorization = `Bearer ${session.token}`
   let res: Response
   try {
     res = await fetch(url(path, opts.query), { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: opts.signal })
@@ -60,6 +65,7 @@ export async function request<T>(method: string, path: string, body?: unknown, o
       data = null
     }
   }
+  if (res.status === 401 && !opts.anonymous) clearSession('unauthorized')   // expired or revoked: the app returns to the login screen
   if (!res.ok) {
     const p = (data ?? {}) as { title?: string; detail?: string; code?: string }
     throw new ApiError(res.status, p.code ?? `HTTP_${res.status}`, p.title ?? res.statusText ?? 'Request failed', p.detail ?? '', correlationId)
@@ -73,3 +79,14 @@ export const api = {
   put: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('PUT', path, body, opts),
   page: <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) => request<Page<T>>('GET', path, undefined, { query: { size: 200, ...query }, signal }),
 }
+
+export interface LoginResponse {
+  accessToken: string
+  tokenType: string
+  expiresInSec: number
+  username: string
+  roles: string[]
+}
+
+export const login = (username: string, password: string) =>
+  request<LoginResponse>('POST', '/api/v1/auth/login', { username, password }, { anonymous: true })

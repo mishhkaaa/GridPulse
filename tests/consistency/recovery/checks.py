@@ -19,6 +19,10 @@ from typing import Any
 
 import httpx
 
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 DEFAULT_URLS = {"vehicle": "http://127.0.0.1:8081", "station": "http://127.0.0.1:8082", "grid": "http://127.0.0.1:8083", "allocation": "http://127.0.0.1:8084",
                 "session": "http://127.0.0.1:8085", "metering": "http://127.0.0.1:8086", "incident": "http://127.0.0.1:8087"}
 KAFKA_CONTAINER = os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1"
@@ -45,7 +49,7 @@ class Env:
     def __init__(self, urls: dict[str, str] | None = None, p1_is_stub: bool = True):
         self.urls = {**DEFAULT_URLS, **(urls or {})}
         self.p1_is_stub = p1_is_stub
-        self.http = httpx.Client(timeout=5.0)
+        self.http = httpx.Client(auth=GatewayAuth(), timeout=5.0)
 
     def p1(self) -> str:
         return "stub" if self.p1_is_stub else "real"
