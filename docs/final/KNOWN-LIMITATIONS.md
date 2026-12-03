@@ -35,8 +35,8 @@ Each item says what is true, why, and whether it blocks "VERIFIED COMPLETE" (see
 - Kafka producer spans are not emitted (the stored `traceparent` links the consumer span to the originating span).
 - CP-1 (`DEADLINE_INFEASIBLE` in `charging.failed.reason`) is deferred.
 
-## Accepted dependency advisories
-`react-router-dom` 6.30.6 still has two **moderate** advisories (open redirect via backslash in `<Link>`/`useNavigate`; arbitrary constructor injection in SSR hydration `deserializeErrors`). The fix is a breaking v7 upgrade. Accepted because the control center has no SSR and passes only static, developer-written paths to `<Link>`/`<Navigate>`. CI gates on high severity and above.
+## Dependency advisories
+`npm audit --omit=dev` reports **0 vulnerabilities** with `react-router-dom` 7.18.7 (2026-12-03). The package was upgraded from 6.30.6 during the pre-merge audit because a newly published high-severity advisory (ReDoS in `matchPath`/`matchRoutes`, fixed only in 7.18.7) made CI's `--audit-level=high` gate fail. Unit tests (29), lint, typecheck and the production build pass on v7; the browser end-to-end test (`npm run e2e`) and a manual click-through were **not re-run** against v7 (no running stack at that time). Advisories are time-dependent: re-run the audit before relying on this.
 
 ## Security assumptions
 Local development passwords from `.env.example`; no TLS; no end-user authentication (the gateway has a per-client rate limit and an operator token for admin endpoints only); the simulation-control API is loopback-only with an allow-list. This is a simulation platform, not a production deployment.

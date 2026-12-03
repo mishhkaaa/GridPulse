@@ -24,3 +24,6 @@ Least privilege: workflow-level `contents: read`; no secrets used; artifacts: su
 
 ## To verify (next step, needs repository access)
 Push (done) -> open the Actions tab for the branch commit -> record per job: status, run URL, test summary, artifacts; fix any failure and repeat. Until then the acceptance matrix keeps CI as NOT VERIFIED.
+
+## Pre-merge update (2026-12-03)
+A newly published high-severity advisory (react-router ReDoS, fixed only in 7.x) made `npm audit --omit=dev --audit-level=high` exit 1 again; `react-router-dom` was upgraded to 7.18.7 (exit 0, 0 vulnerabilities; tests 29/29, lint, typecheck, build pass). GitHub Actions itself is still **NOT VERIFIED**: the pull request is the first run of the workflow, including the new `kubernetes-manifests` job.
