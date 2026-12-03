@@ -1,0 +1,273 @@
+{
+ "startedAt": "2026-12-03T08:36:04.539692+00:00",
+ "outage": {
+  "allocationDownSeconds": null,
+  "probes": {
+   "/api/v1/vehicles": {
+    "n": 6,
+    "codes": [
+     200
+    ],
+    "maxMs": 880
+   },
+   "/api/v1/stations": {
+    "n": 6,
+    "codes": [
+     200
+    ],
+    "maxMs": 806
+   },
+   "/api/v1/feeders": {
+    "n": 6,
+    "codes": [
+     200
+    ],
+    "maxMs": 831
+   },
+   "/api/v1/sessions": {
+    "n": 6,
+    "codes": [
+     200
+    ],
+    "maxMs": 746
+   },
+   "/api/v1/incidents": {
+    "n": 6,
+    "codes": [
+     200
+    ],
+    "maxMs": 801
+   },
+   "/api/v1/allocations": {
+    "n": 6,
+    "codes": [
+     503
+    ],
+    "maxMs": 690
+   }
+  },
+  "downSeconds": 29.5,
+  "restoreToReadySec": 85.7,
+  "restoreToQueuedRequestAllocatedSec": 92.6,
+  "totalOutageWallSec": 122.7
+ },
+ "selfHealing": {
+  "deletedPod": "vehicle-service-6864dc5486-2g85l",
+  "newPod": "vehicle-service-6864dc5486-xc7gd",
+  "podReadySec": 42.9,
+  "failedProbeWindowSec": 40.2,
+  "failedProbes": 25,
+  "totalProbes": 37,
+  "codesSeen": [
+   200,
+   502,
+   503
+  ],
+  "stableAgainAfterSec": 45.5
+ },
+ "finishedAt": "2026-12-03T08:40:04.158314+00:00",
+ "passed": 30,
+ "total": 30,
+ "checks": [
+  {
+   "check": "baseline: an authenticated request is allocated and charging before the outage",
+   "status": "PASS",
+   "detail": "session e1a18d2b-692c-4a8d-9553-674ab197ebfd -> CHARGING"
+  },
+  {
+   "check": "baseline: every probed endpoint answers 200",
+   "status": "PASS",
+   "detail": "{'/api/v1/vehicles': 200, '/api/v1/stations': 200, '/api/v1/feeders': 200, '/api/v1/sessions': 200, '/api/v1/incidents': 200, '/api/v1/allocations': 200}"
+  },
+  {
+   "check": "allocation-service has no running Pod (outage in effect)",
+   "status": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "during the outage /api/v1/vehicles keeps answering 200",
+   "status": "PASS",
+   "detail": "6/6 OK, max 880 ms"
+  },
+  {
+   "check": "during the outage /api/v1/stations keeps answering 200",
+   "status": "PASS",
+   "detail": "6/6 OK, max 806 ms"
+  },
+  {
+   "check": "during the outage /api/v1/feeders keeps answering 200",
+   "status": "PASS",
+   "detail": "6/6 OK, max 831 ms"
+  },
+  {
+   "check": "during the outage /api/v1/sessions keeps answering 200",
+   "status": "PASS",
+   "detail": "6/6 OK, max 746 ms"
+  },
+  {
+   "check": "during the outage /api/v1/incidents keeps answering 200",
+   "status": "PASS",
+   "detail": "6/6 OK, max 801 ms"
+  },
+  {
+   "check": "during the outage the gateway answers /allocations with a CONTROLLED 503 (problem+json), not a hang or stack trace",
+   "status": "PASS",
+   "detail": "[(503, 'SERVICE_UNAVAILABLE')], slowest 690 ms"
+  },
+  {
+   "check": "a charging request submitted during the outage is ACCEPTED (durable, INV-7)",
+   "status": "PASS",
+   "detail": "HTTP 202"
+  },
+  {
+   "check": "...and is queued (REQUESTED/WAITING), not lost and not charging",
+   "status": "PASS",
+   "detail": "status REQUESTED"
+  },
+  {
+   "check": "allocation-service Pod Ready again (kubectl rollout status)",
+   "status": "PASS",
+   "detail": "deployment \"allocation-service\" successfully rolled out"
+  },
+  {
+   "check": "Eureka re-registration: allocation-service UP",
+   "status": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "the request queued during the outage is recovered and allocated after restore (no manual action)",
+   "status": "PASS",
+   "detail": "session 3d7b73b5-1bcd-4a35-8500-e9b302bfee39 -> CHARGING 93s after restore"
+  },
+  {
+   "check": "invariant after recovery: INV-1 (DB) committed power <= capacity and counter == sum(active granted_kw) on every feeder",
+   "status": "PASS",
+   "detail": "20 feeders, 0 with committed > capacity or counter != sum of active reservations"
+  },
+  {
+   "check": "invariant after recovery: INV-2 (DB) at most one active reservation per session",
+   "status": "PASS",
+   "detail": "0 sessions with more than one active reservation"
+  },
+  {
+   "check": "invariant after recovery: INV-3 (DB) at most one active claim per charger and per session",
+   "status": "PASS",
+   "detail": "0 chargers with >1 active claim, 0 sessions with >1 active claim"
+  },
+  {
+   "check": "invariant after recovery: INV-4 (DB) every CHARGING session has a CONFIRMED reservation",
+   "status": "PASS",
+   "detail": "2 CHARGING sessions, 0 without a CONFIRMED reservation"
+  },
+  {
+   "check": "invariant after recovery: INV-5 every recorded session transition is allowed by the state machine",
+   "status": "PASS",
+   "detail": "31 sessions checked, 0 invalid transitions"
+  },
+  {
+   "check": "invariant after recovery: INV-6 (DB) at most one open session per vehicle",
+   "status": "PASS",
+   "detail": "0 vehicles with more than one open session"
+  },
+  {
+   "check": "invariant after recovery: INV-7 (DB) accepted requests are durable: session row <=> charging.requested outbox row; outboxes drain",
+   "status": "PASS",
+   "detail": "0 sessions without a charging.requested outbox row; unpublished outbox rows {'session_db': 0, 'allocation_db': 0, 'grid_db': 0}"
+  },
+  {
+   "check": "invariant after recovery: INV-9 (DB) every CREATED allocation references a reservation that Grid really granted",
+   "status": "PASS",
+   "detail": "25 allocation decisions with a reservation, 0 not known to Grid"
+  },
+  {
+   "check": "invariant after recovery: R-1 (DB) terminal sessions release their reservation and charger claim",
+   "status": "PASS",
+   "detail": "28 terminal sessions, 0 still hold a reservation, 0 still hold a claim"
+  },
+  {
+   "check": "invariant after recovery: INV-3 at most one active claim per charger and per session",
+   "status": "PASS",
+   "detail": "2 active claims, 0 violations"
+  },
+  {
+   "check": "invariant after recovery: no duplicate unresolved incidents per (type, subject)",
+   "status": "PASS",
+   "detail": "20 unresolved, 0 duplicated"
+  },
+  {
+   "check": "invariant after recovery: no session stuck in REQUESTED/WAITING/RESERVED",
+   "status": "PASS",
+   "detail": "0 sessions stuck before CHARGING for more than 1800 s"
+  },
+  {
+   "check": "no duplicate active reservation/allocation for either session",
+   "status": "PASS",
+   "detail": "sessions with >1 active reservation: 0; CREATED allocation decisions for the two sessions: 2"
+  },
+  {
+   "check": "no leaked/double charger claims for either session",
+   "status": "PASS",
+   "detail": "sessions with >1 active claim: 0"
+  },
+  {
+   "check": "Deployment recreated the deleted Pod (new Pod name, Ready, no manual action)",
+   "status": "PASS",
+   "detail": "vehicle-service-6864dc5486-2g85l -> vehicle-service-6864dc5486-xc7gd in 43s"
+  },
+  {
+   "check": "Vehicle API through the gateway is stable again (10 consecutive 200s) after recreation",
+   "status": "PASS",
+   "detail": "stable 45.5s after the deletion; non-200 probes: 25/37 (controlled 502/503 problem+json while the dead endpoint was still registered)"
+  }
+ ],
+ "timeline": [
+  {
+   "t": "2026-12-03T08:36:15.737+00:00",
+   "event": "SCALE allocation-service -> 0"
+  },
+  {
+   "t": "2026-12-03T08:36:23.240+00:00",
+   "event": "allocation pods gone",
+   "seconds": 7.5
+  },
+  {
+   "t": "2026-12-03T08:36:24.021+00:00",
+   "event": "charging request submitted DURING the outage",
+   "http": 202,
+   "sessionId": "3d7b73b5-1bcd-4a35-8500-e9b302bfee39"
+  },
+  {
+   "t": "2026-12-03T08:36:52.703+00:00",
+   "event": "SCALE allocation-service -> 1"
+  },
+  {
+   "t": "2026-12-03T08:38:18.393+00:00",
+   "event": "allocation Ready",
+   "seconds_from_restore": 85.7
+  },
+  {
+   "t": "2026-12-03T08:38:20.718+00:00",
+   "event": "Eureka shows allocation-service UP",
+   "registered": true,
+   "seconds_from_restore": 88.0
+  },
+  {
+   "t": "2026-12-03T08:38:26.503+00:00",
+   "event": "queued request progressed",
+   "status": "CHARGING",
+   "seconds_from_restore": 92.6
+  },
+  {
+   "t": "2026-12-03T08:38:59.244+00:00",
+   "event": "DELETE pod",
+   "pod": "vehicle-service-6864dc5486-2g85l"
+  },
+  {
+   "t": "2026-12-03T08:40:01.510+00:00",
+   "event": "self-healing complete",
+   "old": "vehicle-service-6864dc5486-2g85l",
+   "new": "vehicle-service-6864dc5486-xc7gd",
+   "seconds_to_ready": 42.9
+  }
+ ]
+}

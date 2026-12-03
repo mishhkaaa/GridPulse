@@ -1,0 +1,260 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1060" width="1600" height="1060" font-family="Segoe UI, Inter, Arial, sans-serif" role="img" aria-label="GridPulse architecture: clients, gateway, seven microservices, Kafka, PostgreSQL, Redis and observability inside Kubernetes">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#070b1a"/><stop offset="0.55" stop-color="#0f1630"/><stop offset="1" stop-color="#160f2e"/></linearGradient>
+<linearGradient id="kafka" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5fa2" stop-opacity="0.30"/><stop offset="0.5" stop-color="#b86bff" stop-opacity="0.26"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0.30"/></linearGradient>
+<linearGradient id="gw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9b8cff" stop-opacity="0.34"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0.22"/></linearGradient>
+<radialGradient id="glow1" cx="0.2" cy="0.1" r="0.6"><stop offset="0" stop-color="#9b8cff" stop-opacity="0.18"/><stop offset="1" stop-color="#9b8cff" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow2" cx="0.85" cy="0.9" r="0.6"><stop offset="0" stop-color="#22d3bd" stop-opacity="0.14"/><stop offset="1" stop-color="#22d3bd" stop-opacity="0"/></radialGradient>
+<filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+<marker id="arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff8a3d"/></marker>
+<marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#22d3bd"/></marker>
+<marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9b8cff"/></marker>
+<marker id="arrGrey" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa8cf"/></marker>
+<marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7bd88f"/></marker>
+</defs>
+<rect width="1600" height="1060" fill="url(#bg)"/><rect width="1600" height="1060" fill="url(#glow1)"/><rect width="1600" height="1060" fill="url(#glow2)"/>
+<text x="40" y="44" font-size="30" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">GridPulse</text>
+<text x="222" y="44" font-size="17" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">event-driven EV charging under shared grid capacity</text>
+<text x="1560" y="44" font-size="14" fill="#9aa8cf" font-weight="500" text-anchor="end" opacity="1">7 microservices  |  Kafka  |  JWT at the gateway  |  Kubernetes</text>
+<rect x="60" y="82" width="270" height="62" rx="14" fill="#4aa3ff" fill-opacity="0.1" stroke="#4aa3ff" stroke-width="1.4"/>
+<text x="78" y="109" font-size="15" fill="#eaf0ff" font-weight="700" text-anchor="start" opacity="1">Browser</text>
+<text x="78" y="129" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">operator or admin signs in</text>
+<rect x="400" y="82" width="330" height="62" rx="14" fill="#9aa8cf" fill-opacity="0.1" stroke="#9aa8cf" stroke-width="1.4"/>
+<text x="418" y="109" font-size="15" fill="#eaf0ff" font-weight="700" text-anchor="start" opacity="1">Test, chaos and load tools</text>
+<text x="418" y="129" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">log in via GatewayAuth; kubectl exec for DB checks</text>
+<rect x="830" y="82" width="330" height="62" rx="14" fill="#7bd88f" fill-opacity="0.1" stroke="#7bd88f" stroke-width="1.4"/>
+<text x="848" y="109" font-size="15" fill="#eaf0ff" font-weight="700" text-anchor="start" opacity="1">Python simulator (host process)</text>
+<text x="848" y="129" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">plays cars, drivers, charger hardware</text>
+<rect x="22" y="168" width="1556" height="872" rx="26" fill="none" stroke="#4aa3ff" stroke-width="1.6" stroke-dasharray="9 7" stroke-opacity="0.75"/>
+<rect x="48" y="1026" width="720" height="28" rx="14" fill="#0d1530" fill-opacity="1" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="64" y="1045" font-size="12.5" fill="#bcd7ff" font-weight="600" text-anchor="start" opacity="1">Kubernetes (Minikube)  |  namespace gridpulse  |  every Service is ClusterIP, nothing exposed</text>
+<rect x="60" y="198" width="270" height="74" rx="14" fill="#4aa3ff" fill-opacity="0.12" stroke="#4aa3ff" stroke-width="1.4"/>
+<text x="78" y="226" font-size="15.5" fill="#eaf0ff" font-weight="700" text-anchor="start" opacity="1">React control center</text>
+<text x="78" y="246" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">nginx  |  8 screens  |  login, logout</text>
+<text x="78" y="263" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">token in sessionStorage</text>
+<rect x="400" y="198" width="760" height="74" rx="16" fill="url(#gw)" fill-opacity="1" stroke="#9b8cff" stroke-width="1.8"/>
+<rect x="400" y="198" width="760" height="74" rx="16" fill="none" stroke="#9b8cff" stroke-width="5" opacity="0.18" filter="url(#blur)"/>
+<text x="420" y="225" font-size="18" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">API Gateway :8080</text>
+<text x="1140" y="225" font-size="12" fill="#9aa8cf" font-weight="500" text-anchor="end" opacity="1">Spring Cloud Gateway + Spring Security</text>
+<rect x="420" y="238" width="112" height="24" rx="12" fill="#9b8cff" fill-opacity="0.16" stroke="#9b8cff" stroke-width="1"/>
+<text x="476.0" y="254" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">JWT + BCrypt</text>
+<rect x="540" y="238" width="150" height="24" rx="12" fill="#9b8cff" fill-opacity="0.16" stroke="#9b8cff" stroke-width="1"/>
+<text x="615.0" y="254" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">OPERATOR / ADMIN</text>
+<rect x="698" y="238" width="84" height="24" rx="12" fill="#9b8cff" fill-opacity="0.16" stroke="#9b8cff" stroke-width="1"/>
+<text x="740.0" y="254" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">401 / 403</text>
+<rect x="790" y="238" width="90" height="24" rx="12" fill="#9b8cff" fill-opacity="0.16" stroke="#9b8cff" stroke-width="1"/>
+<text x="835.0" y="254" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">rate limit</text>
+<rect x="888" y="238" width="128" height="24" rx="12" fill="#9b8cff" fill-opacity="0.16" stroke="#9b8cff" stroke-width="1"/>
+<text x="952.0" y="254" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">circuit breakers</text>
+<rect x="1024" y="238" width="118" height="24" rx="12" fill="#9b8cff" fill-opacity="0.16" stroke="#9b8cff" stroke-width="1"/>
+<text x="1083.0" y="254" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">correlation id</text>
+<rect x="1250" y="198" width="270" height="74" rx="14" fill="#22d3bd" fill-opacity="0.1" stroke="#22d3bd" stroke-width="1.4"/>
+<text x="1268" y="226" font-size="15.5" fill="#eaf0ff" font-weight="700" text-anchor="start" opacity="1">Eureka :8761</text>
+<text x="1268" y="246" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">service registry (self-preservation off)</text>
+<text x="1268" y="263" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">leases 5 s renew, 15 s expire</text>
+<path d="M195 144 V198" stroke="#4aa3ff" stroke-width="2" fill="none" marker-end="url(#arrViolet)"/>
+<rect x="205" y="150" width="128" height="20" rx="10" fill="#0d1530" fill-opacity="1" stroke="#4aa3ff" stroke-width="1"/>
+<text x="269" y="164" font-size="10.5" fill="#bcd7ff" font-weight="600" text-anchor="middle" opacity="1">port-forward 5173</text>
+<path d="M330 235 H400" stroke="#9b8cff" stroke-width="2.2" fill="none" marker-end="url(#arrViolet)"/>
+<text x="365" y="228" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="middle" opacity="1">/api</text>
+<path d="M565 144 V198" stroke="#9aa8cf" stroke-width="1.8" fill="none" stroke-dasharray="4 4" marker-end="url(#arrGrey)"/>
+<rect x="575" y="150" width="150" height="20" rx="10" fill="#0d1530" fill-opacity="1" stroke="#9aa8cf" stroke-width="1"/>
+<text x="650" y="164" font-size="10.5" fill="#cdd7f5" font-weight="600" text-anchor="middle" opacity="1">port-forward 8080</text>
+<path d="M1000 144 V198" stroke="#7bd88f" stroke-width="2" fill="none" marker-end="url(#arrViolet)"/>
+<rect x="1010" y="150" width="176" height="20" rx="10" fill="#0d1530" fill-opacity="1" stroke="#7bd88f" stroke-width="1"/>
+<text x="1098" y="164" font-size="10.5" fill="#c6f3cf" font-weight="600" text-anchor="middle" opacity="1">REST via port-forward 8080</text>
+<path d="M1160 235 H1250" stroke="#22d3bd" stroke-width="1.4" fill="none" stroke-dasharray="3 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<text x="1205" y="226" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="middle" opacity="1">lookup</text>
+<rect x="75" y="340" width="170" height="182" rx="18" fill="#22d3bd" fill-opacity="0.09" stroke="#22d3bd" stroke-width="1.7"/>
+<rect x="75" y="340" width="170" height="34" rx="18" fill="#22d3bd" fill-opacity="0.22"/><rect x="75" y="360" width="170" height="14" fill="#22d3bd" fill-opacity="0.22"/>
+<text x="89" y="363" font-size="14.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Vehicle</text>
+<text x="89" y="513" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="start" opacity="1">port 8081</text>
+<text x="89" y="398" font-size="12" fill="#eaf0ff" font-weight="600" text-anchor="start" opacity="1">reference data</text>
+<text x="89" y="416" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">battery, max kW, connector</text>
+<text x="89" y="433" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">priority class</text>
+<path d="M97 458 v40 a63.0 6 0 0 0 126 0 v-40 a63.0 6 0 0 0 -126 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="160.0" cy="458" rx="63.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="160.0" y="483.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">vehicle_db</text>
+<path d="M160.0 272 V340" stroke="#9b8cff" stroke-width="1.3" fill="none" opacity="0.65" marker-end="url(#arrViolet)"/>
+<rect x="288" y="340" width="170" height="182" rx="18" fill="#22d3bd" fill-opacity="0.09" stroke="#22d3bd" stroke-width="1.7"/>
+<rect x="288" y="340" width="170" height="34" rx="18" fill="#22d3bd" fill-opacity="0.22"/><rect x="288" y="360" width="170" height="14" fill="#22d3bd" fill-opacity="0.22"/>
+<text x="302" y="363" font-size="14.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Station</text>
+<text x="302" y="513" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="start" opacity="1">port 8082</text>
+<text x="302" y="398" font-size="12" fill="#eaf0ff" font-weight="600" text-anchor="start" opacity="1">stations and chargers</text>
+<text x="302" y="416" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">exclusive charger claims</text>
+<text x="302" y="433" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">heartbeats, liveness</text>
+<path d="M310 458 v40 a63.0 6 0 0 0 126 0 v-40 a63.0 6 0 0 0 -126 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="373.0" cy="458" rx="63.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="373.0" y="483.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">station_db</text>
+<path d="M373.0 272 V340" stroke="#9b8cff" stroke-width="1.3" fill="none" opacity="0.65" marker-end="url(#arrViolet)"/>
+<rect x="501" y="340" width="170" height="182" rx="18" fill="#ffb020" fill-opacity="0.09" stroke="#ffb020" stroke-width="1.7"/>
+<rect x="501" y="340" width="170" height="34" rx="18" fill="#ffb020" fill-opacity="0.22"/><rect x="501" y="360" width="170" height="14" fill="#ffb020" fill-opacity="0.22"/>
+<text x="515" y="363" font-size="14.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Grid Capacity</text>
+<text x="515" y="513" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="start" opacity="1">port 8083</text>
+<text x="515" y="398" font-size="12" fill="#eaf0ff" font-weight="600" text-anchor="start" opacity="1">THE authority on kW</text>
+<text x="515" y="416" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">reservations, curtailment</text>
+<text x="515" y="433" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">row lock + CHECK</text>
+<path d="M523 458 v40 a63.0 6 0 0 0 126 0 v-40 a63.0 6 0 0 0 -126 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="586.0" cy="458" rx="63.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="586.0" y="483.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">grid_db</text>
+<path d="M586.0 272 V340" stroke="#9b8cff" stroke-width="1.3" fill="none" opacity="0.65" marker-end="url(#arrViolet)"/>
+<rect x="714" y="340" width="170" height="182" rx="18" fill="#ffb020" fill-opacity="0.09" stroke="#ffb020" stroke-width="1.7"/>
+<rect x="714" y="340" width="170" height="34" rx="18" fill="#ffb020" fill-opacity="0.22"/><rect x="714" y="360" width="170" height="14" fill="#ffb020" fill-opacity="0.22"/>
+<text x="728" y="363" font-size="14.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Allocation</text>
+<text x="728" y="513" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="start" opacity="1">port 8084</text>
+<text x="728" y="398" font-size="12" fill="#eaf0ff" font-weight="600" text-anchor="start" opacity="1">power proposal</text>
+<text x="728" y="416" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">claim, then reserve</text>
+<text x="728" y="433" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">waiting queue</text>
+<path d="M736 458 v40 a63.0 6 0 0 0 126 0 v-40 a63.0 6 0 0 0 -126 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="799.0" cy="458" rx="63.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="799.0" y="483.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">allocation_db</text>
+<path d="M799.0 272 V340" stroke="#9b8cff" stroke-width="1.3" fill="none" opacity="0.65" marker-end="url(#arrViolet)"/>
+<rect x="927" y="340" width="170" height="182" rx="18" fill="#ffb020" fill-opacity="0.09" stroke="#ffb020" stroke-width="1.7"/>
+<rect x="927" y="340" width="170" height="34" rx="18" fill="#ffb020" fill-opacity="0.22"/><rect x="927" y="360" width="170" height="14" fill="#ffb020" fill-opacity="0.22"/>
+<text x="941" y="363" font-size="14.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Charging Session</text>
+<text x="941" y="513" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="start" opacity="1">port 8085</text>
+<text x="941" y="398" font-size="12" fill="#eaf0ff" font-weight="600" text-anchor="start" opacity="1">session state machine</text>
+<text x="941" y="416" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">8 states, 1 per vehicle</text>
+<text x="941" y="433" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">confirm before CHARGING</text>
+<path d="M949 458 v40 a63.0 6 0 0 0 126 0 v-40 a63.0 6 0 0 0 -126 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="1012.0" cy="458" rx="63.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="1012.0" y="483.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">session_db</text>
+<path d="M1012.0 272 V340" stroke="#9b8cff" stroke-width="1.3" fill="none" opacity="0.65" marker-end="url(#arrViolet)"/>
+<rect x="1140" y="340" width="170" height="182" rx="18" fill="#22d3bd" fill-opacity="0.09" stroke="#22d3bd" stroke-width="1.7"/>
+<rect x="1140" y="340" width="170" height="34" rx="18" fill="#22d3bd" fill-opacity="0.22"/><rect x="1140" y="360" width="170" height="14" fill="#22d3bd" fill-opacity="0.22"/>
+<text x="1154" y="363" font-size="14.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Metering</text>
+<text x="1154" y="513" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="start" opacity="1">port 8086</text>
+<text x="1154" y="398" font-size="12" fill="#eaf0ff" font-weight="600" text-anchor="start" opacity="1">telemetry ingest</text>
+<text x="1154" y="416" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">partitioned readings</text>
+<text x="1154" y="433" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">progress events</text>
+<path d="M1162 458 v40 a63.0 6 0 0 0 126 0 v-40 a63.0 6 0 0 0 -126 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="1225.0" cy="458" rx="63.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="1225.0" y="483.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">metering_db</text>
+<path d="M1225.0 272 V340" stroke="#9b8cff" stroke-width="1.3" fill="none" opacity="0.65" marker-end="url(#arrViolet)"/>
+<rect x="1353" y="340" width="170" height="182" rx="18" fill="#22d3bd" fill-opacity="0.09" stroke="#22d3bd" stroke-width="1.7"/>
+<rect x="1353" y="340" width="170" height="34" rx="18" fill="#22d3bd" fill-opacity="0.22"/><rect x="1353" y="360" width="170" height="14" fill="#22d3bd" fill-opacity="0.22"/>
+<text x="1367" y="363" font-size="14.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Incident + Recovery</text>
+<text x="1367" y="513" font-size="10.5" fill="#9aa8cf" font-weight="600" text-anchor="start" opacity="1">port 8087</text>
+<text x="1367" y="398" font-size="12" fill="#eaf0ff" font-weight="600" text-anchor="start" opacity="1">incidents, reconcile</text>
+<text x="1367" y="416" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">DLQ replay</text>
+<text x="1367" y="433" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">R1-R5 repairs</text>
+<path d="M1375 458 v40 a63.0 6 0 0 0 126 0 v-40 a63.0 6 0 0 0 -126 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="1438.0" cy="458" rx="63.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="1438.0" y="483.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">incident_db</text>
+<path d="M1438.0 272 V340" stroke="#9b8cff" stroke-width="1.3" fill="none" opacity="0.65" marker-end="url(#arrViolet)"/>
+<rect x="75" y="317" width="12" height="12" rx="3" fill="#ffb020" fill-opacity="0.55"/>
+<rect x="69" y="312" width="520" height="22" rx="11" fill="#0b1129" fill-opacity="0.94"/>
+<rect x="75" y="317" width="12" height="12" rx="3" fill="#ffb020" fill-opacity="0.55"/>
+<text x="93" y="328" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">Person 1: Grid Capacity, Allocation, Charging Session (the transactional core)</text>
+<rect x="629" y="312" width="432" height="22" rx="11" fill="#0b1129" fill-opacity="0.94"/>
+<rect x="635" y="317" width="12" height="12" rx="3" fill="#22d3bd" fill-opacity="0.55"/>
+<text x="653" y="328" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">Person 2: Vehicle, Station, Metering, Incident and Recovery</text>
+<path d="M813.0 522 V548 H606.0 V524" stroke="#ff8a3d" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrOrange)"/>
+<rect x="643.0" y="537" width="118" height="22" rx="11" fill="#1a1020" fill-opacity="1" stroke="#ff8a3d" stroke-width="1.2"/>
+<text x="702" y="552.5" font-size="11" fill="#ffd3b0" font-weight="700" text-anchor="middle" opacity="1">S2  reserve kW</text>
+<path d="M837.0 522 V574 H393.0 V524" stroke="#ff8a3d" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrOrange)"/>
+<rect x="656.0" y="563" width="96" height="22" rx="11" fill="#1a1020" fill-opacity="1" stroke="#ff8a3d" stroke-width="1.2"/>
+<text x="704" y="578.5" font-size="11" fill="#ffd3b0" font-weight="700" text-anchor="middle" opacity="1">S3  claim</text>
+<path d="M1006.0 522 V600 H630.0 V524" stroke="#ff8a3d" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrOrange)"/>
+<rect x="811.0" y="589" width="120" height="22" rx="11" fill="#1a1020" fill-opacity="1" stroke="#ff8a3d" stroke-width="1.2"/>
+<text x="871" y="604.5" font-size="11" fill="#ffd3b0" font-weight="700" text-anchor="middle" opacity="1">S4  confirm</text>
+<rect x="60" y="640" width="1480" height="86" rx="22" fill="url(#kafka)" stroke="#ff5fa2" stroke-width="1.8"/>
+<rect x="60" y="640" width="1480" height="86" rx="22" fill="none" stroke="#ff5fa2" stroke-width="6" opacity="0.15" filter="url(#blur)"/>
+<text x="82" y="664" font-size="15.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Apache Kafka 4.2 (KRaft)</text>
+<text x="298" y="664" font-size="12" fill="#9aa8cf" font-weight="500" text-anchor="start" opacity="1">transactional outbox  |  at-least-once  |  idempotent consumers  |  keyed by sessionId</text>
+<rect x="76.0" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="160.0" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">vehicle.events</text>
+<rect x="252.5" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="336.5" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">station.events</text>
+<rect x="429.0" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="513.0" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">grid.events</text>
+<rect x="605.5" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="689.5" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">allocation.events</text>
+<rect x="782.0" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="866.0" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">session.events</text>
+<rect x="958.5" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="1042.5" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">telemetry.raw</text>
+<rect x="1135.0" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="1219.0" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">metering.progress</text>
+<rect x="1311.5" y="676" width="168" height="24" rx="12" fill="#ff5fa2" fill-opacity="0.14" stroke="#ff5fa2" stroke-width="1"/>
+<text x="1395.5" y="692" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">incident.events</text>
+<text x="76" y="716" font-size="11" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">8 topics above, each with a .dlq twin (poison messages never block a partition)</text>
+<path d="M126.0 522 V640" stroke="#22d3bd" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<path d="M339.0 522 V640" stroke="#22d3bd" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<path d="M552.0 522 V640" stroke="#22d3bd" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<path d="M765.0 522 V640" stroke="#22d3bd" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<path d="M978.0 522 V640" stroke="#22d3bd" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<path d="M1191.0 522 V640" stroke="#22d3bd" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<path d="M1404.0 522 V640" stroke="#22d3bd" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-start="url(#arrTeal)" marker-end="url(#arrTeal)"/>
+<text x="120.0" y="624" font-size="10.5" fill="#22d3bd" font-weight="600" text-anchor="end" opacity="1">events in / out</text>
+<path d="M1160 113 H1565 V683 H1540" stroke="#7bd88f" stroke-width="2.2" fill="none" stroke-dasharray="7 5" marker-end="url(#arrGreen)"/>
+<rect x="1230" y="103" width="250" height="20" rx="10" fill="#0d1530" fill-opacity="1" stroke="#7bd88f" stroke-width="1"/>
+<text x="1355" y="117" font-size="10.5" fill="#c6f3cf" font-weight="600" text-anchor="middle" opacity="1">telemetry: meter.reading.recorded</text>
+<rect x="60" y="770" width="690" height="150" rx="20" fill="#4aa3ff" fill-opacity="0.09" stroke="#4aa3ff" stroke-width="1.7"/>
+<text x="82" y="798" font-size="15.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">PostgreSQL 17  (one server, persistent volume)</text>
+<text x="82" y="818" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">seven databases, seven login roles: a role can open only its own database</text>
+<path d="M78 838 v32 a43.0 6 0 0 0 86 0 v-32 a43.0 6 0 0 0 -86 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="121.0" cy="838" rx="43.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="121.0" y="859.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">vehicle</text>
+<text x="121" y="892" font-size="9.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">gp_vehicle</text>
+<path d="M173 838 v32 a43.0 6 0 0 0 86 0 v-32 a43.0 6 0 0 0 -86 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="216.0" cy="838" rx="43.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="216.0" y="859.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">station</text>
+<text x="216" y="892" font-size="9.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">gp_station</text>
+<path d="M268 838 v32 a43.0 6 0 0 0 86 0 v-32 a43.0 6 0 0 0 -86 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="311.0" cy="838" rx="43.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="311.0" y="859.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">grid</text>
+<text x="311" y="892" font-size="9.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">gp_grid</text>
+<path d="M363 838 v32 a43.0 6 0 0 0 86 0 v-32 a43.0 6 0 0 0 -86 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="406.0" cy="838" rx="43.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="406.0" y="859.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">allocation</text>
+<text x="406" y="892" font-size="9.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">gp_allocation</text>
+<path d="M458 838 v32 a43.0 6 0 0 0 86 0 v-32 a43.0 6 0 0 0 -86 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="501.0" cy="838" rx="43.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="501.0" y="859.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">session</text>
+<text x="501" y="892" font-size="9.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">gp_session</text>
+<path d="M553 838 v32 a43.0 6 0 0 0 86 0 v-32 a43.0 6 0 0 0 -86 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="596.0" cy="838" rx="43.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="596.0" y="859.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">metering</text>
+<text x="596" y="892" font-size="9.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">gp_metering</text>
+<path d="M648 838 v32 a43.0 6 0 0 0 86 0 v-32 a43.0 6 0 0 0 -86 0z" fill="#4aa3ff" fill-opacity="0.16" stroke="#4aa3ff" stroke-width="1.2"/>
+<ellipse cx="691.0" cy="838" rx="43.0" ry="6" fill="#4aa3ff" fill-opacity="0.30" stroke="#4aa3ff" stroke-width="1.2"/>
+<text x="691.0" y="859.0" font-size="11.5" fill="#eaf0ff" font-weight="600" text-anchor="middle" opacity="1">incident</text>
+<text x="691" y="892" font-size="9.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">gp_incident</text>
+<text x="82" y="912" font-size="11" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">Flyway migrations per service  |  no shared tables  |  no cross-database foreign keys</text>
+<rect x="780" y="770" width="270" height="150" rx="20" fill="#ff6b6b" fill-opacity="0.08" stroke="#ff6b6b" stroke-width="1.7"/>
+<text x="800" y="798" font-size="15.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Redis 8</text>
+<text x="800" y="820" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">ephemeral only, never authoritative</text>
+<text x="800" y="844" font-size="12" fill="#eaf0ff" font-weight="500" text-anchor="start" opacity="1">gateway rate-limit buckets</text>
+<text x="800" y="864" font-size="12" fill="#eaf0ff" font-weight="500" text-anchor="start" opacity="1">station heartbeats (ZSET)</text>
+<text x="800" y="884" font-size="12" fill="#eaf0ff" font-weight="500" text-anchor="start" opacity="1">measured feeder load</text>
+<text x="800" y="908" font-size="11" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">loss = no false 'offline', stale gauge</text>
+<rect x="1080" y="770" width="460" height="150" rx="20" fill="#7bd88f" fill-opacity="0.08" stroke="#7bd88f" stroke-width="1.7"/>
+<text x="1100" y="798" font-size="15.5" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">Observability</text>
+<text x="1100" y="818" font-size="11.5" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">metrics, traces, dashboards (Grafana off in the 6 GB node)</text>
+<rect x="1100" y="834" width="134" height="62" rx="12" fill="#7bd88f" fill-opacity="0.14" stroke="#7bd88f" stroke-width="1.2"/>
+<text x="1167" y="860" font-size="13.5" fill="#eaf0ff" font-weight="700" text-anchor="middle" opacity="1">Prometheus</text>
+<text x="1167" y="879" font-size="10.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">scrapes /actuator</text>
+<rect x="1245" y="834" width="134" height="62" rx="12" fill="#7bd88f" fill-opacity="0.14" stroke="#7bd88f" stroke-width="1.2"/>
+<text x="1312" y="860" font-size="13.5" fill="#eaf0ff" font-weight="700" text-anchor="middle" opacity="1">Tempo</text>
+<text x="1312" y="879" font-size="10.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">OTLP traces :4318</text>
+<rect x="1390" y="834" width="134" height="62" rx="12" fill="#7bd88f" fill-opacity="0.14" stroke="#7bd88f" stroke-width="1.2"/>
+<text x="1457" y="860" font-size="13.5" fill="#eaf0ff" font-weight="700" text-anchor="middle" opacity="1">Grafana</text>
+<text x="1457" y="879" font-size="10.5" fill="#9aa8cf" font-weight="500" text-anchor="middle" opacity="1">6 dashboards</text>
+<text x="1100" y="912" font-size="11" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">one trace id crosses 7 services and the Kafka hops</text>
+<path d="M405 726 V770" stroke="#4aa3ff" stroke-width="1.6" fill="none" stroke-dasharray="3 5" opacity="0.8"/>
+<text x="415" y="746" font-size="11" fill="#bcd7ff" font-weight="600" text-anchor="start" opacity="1">each service writes only its own database (JDBC / JPA)</text>
+<path d="M1290 726 V770" stroke="#7bd88f" stroke-width="1.6" fill="none" stroke-dasharray="3 5" marker-end="url(#arrGreen)" opacity="0.9"/>
+<text x="1300" y="746" font-size="11" fill="#c6f3cf" font-weight="600" text-anchor="start" opacity="1">metrics + OTLP spans from every service</text>
+<rect x="40" y="950" width="1520" height="68" rx="16" fill="#0a1026" fill-opacity="0.8" stroke="#9aa8cf" stroke-opacity="0.35"/>
+<text x="60" y="974" font-size="13" fill="#eaf0ff" font-weight="800" text-anchor="start" opacity="1">How to read it</text>
+<path d="M60 994 H110" stroke="#ff8a3d" stroke-width="3" marker-end="url(#arrOrange)"/>
+<text x="120" y="998" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">synchronous REST: only 3 (S2 reserve, S3 claim, S4 confirm)</text>
+<path d="M520 994 H570" stroke="#22d3bd" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrTeal)"/>
+<text x="580" y="998" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">events through Kafka (everything else)</text>
+<path d="M870 994 H920" stroke="#9b8cff" stroke-width="1.4" marker-end="url(#arrViolet)"/>
+<text x="930" y="998" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">gateway routing (JWT checked first)</text>
+<path d="M1190 994 H1240" stroke="#7bd88f" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#arrGreen)"/>
+<text x="1250" y="998" font-size="12" fill="#9aa8cf" font-weight="400" text-anchor="start" opacity="1">device telemetry</text>
+<text x="1540" y="974" font-size="12" fill="#ffb020" font-weight="700" text-anchor="end" opacity="1">Only Grid Capacity commits power: committed kW never exceeds capacity (INV-1)</text>
+</svg>

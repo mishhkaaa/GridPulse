@@ -1,0 +1,159 @@
+{
+  "passed": true,
+  "traceId": "c518426e56114c3ea2a06b6a02978649",
+  "sessionId": "a6b1cf29-d153-4d54-a506-5819a34e088c",
+  "services": [
+    "allocation-service",
+    "api-gateway",
+    "charging-session-service",
+    "grid-capacity-service",
+    "incident-recovery-service",
+    "metering-service",
+    "station-service"
+  ],
+  "checks": [
+    {
+      "check": "trace id supplied at the gateway is found in Tempo",
+      "status": "PASS",
+      "detail": "18 spans"
+    },
+    {
+      "check": ">= 4 distinct services contributed spans to ONE trace",
+      "status": "PASS",
+      "detail": "['allocation-service', 'api-gateway', 'charging-session-service', 'grid-capacity-service', 'incident-recovery-service', 'metering-service', 'station-service']"
+    },
+    {
+      "check": "the trace contains a Kafka consumer span (context crossed a Kafka hop)",
+      "status": "PASS",
+      "detail": "['allocation-service', 'charging-session-service', 'grid-capacity-service', 'incident-recovery-service', 'metering-service', 'station-service']"
+    }
+  ],
+  "spans": [
+    {
+      "service": "api-gateway",
+      "name": "http post",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "xvkuB0ouI6w=",
+      "parentSpanId": "kPpPgeiuSEE="
+    },
+    {
+      "service": "api-gateway",
+      "name": "secured request",
+      "kind": "SPAN_KIND_INTERNAL",
+      "spanId": "LcHNc+5yuP0=",
+      "parentSpanId": "VQgdQ54QrQ4="
+    },
+    {
+      "service": "api-gateway",
+      "name": "security filterchain before",
+      "kind": "SPAN_KIND_INTERNAL",
+      "spanId": "VQgdQ54QrQ4=",
+      "parentSpanId": "xvkuB0ouI6w="
+    },
+    {
+      "service": "api-gateway",
+      "name": "authorize exchange",
+      "kind": "SPAN_KIND_INTERNAL",
+      "spanId": "Yzg36gOhsh8=",
+      "parentSpanId": "VQgdQ54QrQ4="
+    },
+    {
+      "service": "api-gateway",
+      "name": "HTTP POST",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "IqwvNJsElqE=",
+      "parentSpanId": "LcHNc+5yuP0="
+    },
+    {
+      "service": "api-gateway",
+      "name": "security filterchain after",
+      "kind": "SPAN_KIND_INTERNAL",
+      "spanId": "Wm1RFN1Op7E=",
+      "parentSpanId": "xvkuB0ouI6w="
+    },
+    {
+      "service": "api-gateway",
+      "name": "evalsha",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "E9gOgJLdYoY=",
+      "parentSpanId": "LcHNc+5yuP0="
+    },
+    {
+      "service": "charging-session-service",
+      "name": "http post /api/v1/sessions",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "h2ESbP7ZqHU=",
+      "parentSpanId": "IqwvNJsElqE="
+    },
+    {
+      "service": "charging-session-service",
+      "name": "gridpulse.allocation.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "KcvahS6U4OM=",
+      "parentSpanId": "wUxueIod6x4="
+    },
+    {
+      "service": "grid-capacity-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "yz1HKYnPT44=",
+      "parentSpanId": "h2ESbP7ZqHU="
+    },
+    {
+      "service": "incident-recovery-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "NVP3RjFM3a8=",
+      "parentSpanId": "h2ESbP7ZqHU="
+    },
+    {
+      "service": "metering-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "+VbP65m8g7k=",
+      "parentSpanId": "h2ESbP7ZqHU="
+    },
+    {
+      "service": "allocation-service",
+      "name": "http post",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "sf8S2h5UwxE=",
+      "parentSpanId": "wUxueIod6x4="
+    },
+    {
+      "service": "allocation-service",
+      "name": "http post",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "Zgkyvu2xGb4=",
+      "parentSpanId": "wUxueIod6x4="
+    },
+    {
+      "service": "allocation-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "wUxueIod6x4=",
+      "parentSpanId": "h2ESbP7ZqHU="
+    },
+    {
+      "service": "station-service",
+      "name": "http post /api/v1/chargers/{chargerId}/claims",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "z+SpqtG3BGI=",
+      "parentSpanId": "sf8S2h5UwxE="
+    },
+    {
+      "service": "station-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "Ui1vpq1f/xk=",
+      "parentSpanId": "h2ESbP7ZqHU="
+    },
+    {
+      "service": "station-service",
+      "name": "http post /api/v1/chargers/{chargerId}/claims",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "3ebRgZ8C4xs=",
+      "parentSpanId": "Zgkyvu2xGb4="
+    }
+  ]
+}
