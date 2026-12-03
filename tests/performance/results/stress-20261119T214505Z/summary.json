@@ -1,0 +1,174 @@
+{
+  "experiment": "stress",
+  "finishedAt": "2026-11-19T21:45:05.685764+00:00",
+  "params": {
+    "rates": [
+      4.0,
+      8.0,
+      12.0,
+      16.0
+    ],
+    "stepSec": 15.0,
+    "sloP95Ms": 1000.0,
+    "sloErrorRate": 0.01
+  },
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.7",
+    "machine": {
+      "ramGb": 15.6,
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+      "logicalCpus": 12
+    },
+    "note": "ALL seven services, the gateway, PostgreSQL, Kafka, Redis, Prometheus, Tempo, Grafana and the load driver share ONE laptop; JVMs run with -Xmx384m. Numbers describe this environment, not a production deployment."
+  },
+  "fixture": {
+    "tag": "98a20",
+    "chargers": 80,
+    "feederKw": 5000.0,
+    "vehicles": 700
+  },
+  "steps": [
+    {
+      "step": "stress-4rps",
+      "offeredRps": 4.0,
+      "seconds": 15.0,
+      "issued": 60,
+      "accepted202": 60,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 4.04,
+      "p50ms": 130.64139999914914,
+      "p95ms": 310.9388999873772,
+      "p99ms": 438.87190002715215,
+      "maxMs": 438.87190002715215,
+      "codes": {
+        "202": 60
+      },
+      "startedAt": 1795124449.3576453,
+      "endedAt": 1795124464.224829
+    },
+    {
+      "step": "stress-8rps",
+      "offeredRps": 8.0,
+      "seconds": 15.0,
+      "issued": 120,
+      "accepted202": 120,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 8.0,
+      "p50ms": 87.23100001225248,
+      "p95ms": 325.57589997304603,
+      "p99ms": 798.9719000179321,
+      "maxMs": 864.7779999882914,
+      "codes": {
+        "202": 120
+      },
+      "startedAt": 1795124464.2251916,
+      "endedAt": 1795124479.2311015
+    },
+    {
+      "step": "stress-12rps",
+      "offeredRps": 12.0,
+      "seconds": 15.0,
+      "issued": 180,
+      "accepted202": 180,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 12.01,
+      "p50ms": 84.73120001144707,
+      "p95ms": 348.88850001152605,
+      "p99ms": 535.4898999794386,
+      "maxMs": 550.042700022459,
+      "codes": {
+        "202": 180
+      },
+      "startedAt": 1795124479.231607,
+      "endedAt": 1795124494.2129772
+    },
+    {
+      "step": "stress-16rps",
+      "offeredRps": 16.0,
+      "seconds": 15.0,
+      "issued": 240,
+      "accepted202": 240,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 15.91,
+      "p50ms": 98.63469999982044,
+      "p95ms": 223.4792999806814,
+      "p99ms": 236.89659999217838,
+      "maxMs": 253.6513000377454,
+      "codes": {
+        "202": 240
+      },
+      "startedAt": 1795124494.2135127,
+      "endedAt": 1795124509.3005836
+    }
+  ],
+  "sessionsAccepted": 600,
+  "reachedCharging": 3,
+  "timeToChargingSec": {
+    "p50": 210.85,
+    "p95": 211.71,
+    "p99": 211.71,
+    "max": 211.71
+  },
+  "finalStates": {
+    "REQUESTED": 189,
+    "WAITING": 408,
+    "CHARGING": 3
+  },
+  "peakCpu": {
+    "allocation": 0.0336,
+    "api-gateway": 0.0175,
+    "charging-session": 0.0417,
+    "discovery-server": 0.0155,
+    "grid-capacity": 0.0229,
+    "incident-recovery": 0.0192,
+    "metering": -1.0,
+    "station": 0.0334,
+    "vehicle": 0.0229
+  },
+  "peakLag": {
+    "allocation": 42.0,
+    "charging-session": 84.0,
+    "grid-capacity": 20.0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 0
+  },
+  "peakOutbox": {
+    "allocation": 12.0,
+    "charging-session": 14.0,
+    "grid-capacity": 1.0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 1.0,
+    "vehicle": 0
+  },
+  "peakHikariActive": {
+    "allocation": 3.0,
+    "charging-session": 2.0,
+    "grid-capacity": 2.0,
+    "incident-recovery": 1.0,
+    "metering": 2.0,
+    "station": 4.0,
+    "vehicle": 1.0
+  },
+  "peakHikariPending": {
+    "allocation": 0,
+    "charging-session": 0,
+    "grid-capacity": 0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 0,
+    "vehicle": 0
+  },
+  "peakAllocQueue": 595.0,
+  "kafkaDrainAfterLoadSec": null,
+  "maxSustainableOfferedRps": 16.0,
+  "firstSloViolation": null,
+  "sloReached": false,
+  "note": "derived fields recomputed after fixing a bug in the original calculation (error rate 0.0 was treated as missing); measurements unchanged. SLO was never violated up to 16 req/s: this sweep did not reach saturation."
+}

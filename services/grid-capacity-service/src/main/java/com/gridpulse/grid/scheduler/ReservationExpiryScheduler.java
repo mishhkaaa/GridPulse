@@ -28,6 +28,9 @@ public class ReservationExpiryScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(ReservationExpiryScheduler.class);
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     private final ReservationRepository reservationRepo;
     private final FeederRepository feederRepo;
     private final GridEventPublisher eventPublisher;
@@ -71,6 +74,12 @@ public class ReservationExpiryScheduler {
             return;
         }
         var feeder = feederOpt.get();
+        // The candidate list was read before the feeder lock: re-read under the lock and skip if it was confirmed/released meanwhile.
+        em.refresh(reservation);
+        if (reservation.getStatus() != Reservation.Status.HELD || !reservation.isExpired(now)) {
+            log.debug("Reservation {} changed before the sweeper got the feeder lock, skipping", reservation.getReservationId());
+            return;
+        }
         feeder.subtractReserved(reservation.getGrantedKw());
         reservation.release(Reservation.ReleaseReason.EXPIRED, now);
         reservationRepo.save(reservation);

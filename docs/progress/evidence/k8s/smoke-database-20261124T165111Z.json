@@ -1,0 +1,80 @@
+{
+ "section": "database",
+ "finishedAt": "2026-11-24T16:51:11.100141+00:00",
+ "passed": 11,
+ "total": 12,
+ "checks": [
+  {
+   "section": "database",
+   "check": "seven databases, each owned by its own login role",
+   "status": "PASS",
+   "detail": "{'allocation_db': 'gp_allocation', 'grid_db': 'gp_grid', 'incident_db': 'gp_incident', 'metering_db': 'gp_metering', 'session_db': 'gp_session', 'station_db': 'gp_station', 'vehicle_db': 'gp_vehicle'}"
+  },
+  {
+   "section": "database",
+   "check": "service roles are plain LOGIN roles (no superuser/createdb/createrole)",
+   "status": "FAIL",
+   "detail": "['gp_allocation:false:false:false', 'gp_grid:false:false:false', 'gp_incident:false:false:false', 'gp_metering:false:false:false', 'gp_session:false:false:false', 'gp_station:false:false:false', 'gp_vehicle:false:false:false']"
+  },
+  {
+   "section": "database",
+   "check": "vehicle_db: own schema + own Flyway history",
+   "status": "PASS",
+   "detail": "4 tables, latest migration v1; tables: idempotency_keys,outbox_events,vehicles"
+  },
+  {
+   "section": "database",
+   "check": "station_db: own schema + own Flyway history",
+   "status": "PASS",
+   "detail": "7 tables, latest migration v1; tables: charger_claims,chargers,idempotency_keys,outbox_events,processed_events,stations"
+  },
+  {
+   "section": "database",
+   "check": "grid_db: own schema + own Flyway history",
+   "status": "PASS",
+   "detail": "7 tables, latest migration v1; tables: capacity_changes,feeders,idempotency_keys,outbox_events,processed_events,reservations"
+  },
+  {
+   "section": "database",
+   "check": "allocation_db: own schema + own Flyway history",
+   "status": "PASS",
+   "detail": "8 tables, latest migration v1; tables: allocation_decisions,allocation_requests,outbox_events,processed_events"
+  },
+  {
+   "section": "database",
+   "check": "session_db: own schema + own Flyway history",
+   "status": "PASS",
+   "detail": "6 tables, latest migration v1; tables: charging_sessions,idempotency_keys,outbox_events,processed_events,session_transitions"
+  },
+  {
+   "section": "database",
+   "check": "metering_db: own schema + own Flyway history",
+   "status": "PASS",
+   "detail": "9 tables, latest migration v1; tables: meter_readings,meter_readings_20261123,meter_readings_20261124,meter_readings_20261125,meter_readings_20261126"
+  },
+  {
+   "section": "database",
+   "check": "incident_db: own schema + own Flyway history",
+   "status": "PASS",
+   "detail": "12 tables, latest migration v2; tables: dlq_replays,incident_history,incidents,outbox_events,processed_events,reconciliation_findings,reconciliation_o"
+  },
+  {
+   "section": "database",
+   "check": "no business table exists in more than one service database (infrastructure tables outbox/processed/idempotency excepted)",
+   "status": "PASS",
+   "detail": "{}"
+  },
+  {
+   "section": "database",
+   "check": "isolation matrix: each role opens only its own database (7 allowed, 42 cross-access attempts refused)",
+   "status": "PASS",
+   "detail": "allowed=7 refused=42 []"
+  },
+  {
+   "section": "database",
+   "check": "example: gp_vehicle reading grid_db.reservations is refused",
+   "status": "PASS",
+   "detail": "psql: error: connection to server at \"127.0.0.1\", port 5432 failed: FATAL:  permission denied for database \"grid_db\""
+  }
+ ]
+}

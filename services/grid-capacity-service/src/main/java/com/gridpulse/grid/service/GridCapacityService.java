@@ -30,6 +30,9 @@ import java.util.*;
 public class GridCapacityService {
 
     private static final Logger log = LoggerFactory.getLogger(GridCapacityService.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER_NAME = "grid-capacity-service";
 
     private final FeederRepository feederRepo;
@@ -48,6 +51,12 @@ public class GridCapacityService {
     private final Counter reservationReleasedCounter;
     private final Counter capacityViolationsCounter;
     private final Timer reservationLockWaitTimer;
+
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private IdempotencyKeys idempotencyKeys;
 
     public GridCapacityService(FeederRepository feederRepo,
                                 ReservationRepository reservationRepo,
@@ -87,8 +96,14 @@ public class GridCapacityService {
 
     @Transactional
     public FeederDto createFeeder(FeederCreateRequest req, UUID idempotencyKey) {
+        var canonical = req.toString();
+        var replay = idempotencyKeys.begin(idempotencyKey, "POST /feeders", canonical);
+        if (replay.isPresent()) {
+            return getFeeder(replay.get());
+        }
         var feeder = Feeder.create(UUID.randomUUID(), req.name(), req.capacityKw());
         feeder = feederRepo.save(feeder);
+        idempotencyKeys.complete(idempotencyKey, "POST /feeders", canonical, 201, feeder.getFeederId());
         log.info("Created feeder name={} id={} capacity={}kW", feeder.getName(), feeder.getFeederId(), feeder.getCapacityKw());
         registerFeederMetrics(feeder.getFeederId(), feeder.getName());
         return toDto(feeder);
@@ -259,10 +274,19 @@ public class GridCapacityService {
      * HELD but expired -> releases it, returns 409 RESERVATION_EXPIRED.
      * RELEASED -> 409 RESERVATION_RELEASED.
      */
-    @Transactional
+    // Protocol: lock the feeder FIRST, then read the reservation (a state read before the lock can be stale).
+    // noRollbackFor: the expiry branch writes (releases + returns the power) and then reports 409; without it that release rolled back.
+    @Transactional(noRollbackFor = GridCapacityException.class)
     public ReservationDto confirmReservation(UUID reservationId) {
+        var feederId = reservationRepo.findFeederIdById(reservationId)
+                .orElseThrow(() -> GridCapacityException.notFound("Reservation not found: " + reservationId));
+        var lockStart = System.nanoTime();
+        var lockedFeeder = feederRepo.findByIdForUpdate(feederId)
+                .orElseThrow(() -> GridCapacityException.notFound("Feeder not found"));
+        reservationLockWaitTimer.record(System.nanoTime() - lockStart, java.util.concurrent.TimeUnit.NANOSECONDS);
         var reservation = reservationRepo.findById(reservationId)
                 .orElseThrow(() -> GridCapacityException.notFound("Reservation not found: " + reservationId));
+        em.refresh(reservation);
 
         var now = Instant.now();
 
@@ -275,12 +299,10 @@ public class GridCapacityService {
             case HELD -> {
                 if (reservation.isExpired(now)) {
                     // Expired: release it, return 409
-                    var feeder = feederRepo.findByIdForUpdate(reservation.getFeederId())
-                            .orElseThrow(() -> GridCapacityException.notFound("Feeder not found"));
-                    feeder.subtractReserved(reservation.getGrantedKw());
+                    lockedFeeder.subtractReserved(reservation.getGrantedKw());
                     reservation.release(Reservation.ReleaseReason.EXPIRED, now);
                     reservationRepo.save(reservation);
-                    feederRepo.save(feeder);
+                    feederRepo.save(lockedFeeder);
                     reservationExpiredCounter.increment();
                     eventPublisher.publishReservationReleased(reservation, UUID.randomUUID());
                     log.info("Reservation {} expired during confirm attempt", reservationId);
@@ -306,18 +328,21 @@ public class GridCapacityService {
      */
     @Transactional
     public boolean releaseReservation(UUID reservationId, String reason) {
+        var feederId = reservationRepo.findFeederIdById(reservationId)
+                .orElseThrow(() -> GridCapacityException.notFound("Reservation not found: " + reservationId));
+        var lockStart = System.nanoTime();
+        var feeder = feederRepo.findByIdForUpdate(feederId)
+                .orElseThrow(() -> GridCapacityException.notFound("Feeder not found"));
+        reservationLockWaitTimer.record(System.nanoTime() - lockStart, java.util.concurrent.TimeUnit.NANOSECONDS);
+        // Read the state only now that the feeder lock is held: concurrent releasers used to all see "not released" and each subtract again.
         var reservation = reservationRepo.findById(reservationId)
                 .orElseThrow(() -> GridCapacityException.notFound("Reservation not found: " + reservationId));
+        em.refresh(reservation);
 
         if (reservation.getStatus() == Reservation.Status.RELEASED) {
             log.debug("Reservation {} already released, no-op", reservationId);
             return false;
         }
-
-        var lockStart = System.nanoTime();
-        var feeder = feederRepo.findByIdForUpdate(reservation.getFeederId())
-                .orElseThrow(() -> GridCapacityException.notFound("Feeder not found"));
-        reservationLockWaitTimer.record(System.nanoTime() - lockStart, java.util.concurrent.TimeUnit.NANOSECONDS);
 
         var releaseReason = Reservation.ReleaseReason.valueOf(reason);
         feeder.subtractReserved(reservation.getGrantedKw());
@@ -370,6 +395,7 @@ public class GridCapacityService {
     public void handleSessionTerminalEvent(UUID eventId, UUID sessionId, String reason) {
         // Idempotency check
         if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER_NAME, eventId)) {
+            if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER_NAME).increment();
             log.debug("Event {} already processed, skipping", eventId);
             return;
         }
@@ -380,7 +406,9 @@ public class GridCapacityService {
             var feeder = feederRepo.findByIdForUpdate(reservation.getFeederId()).orElse(null);
             reservationLockWaitTimer.record(System.nanoTime() - lockStart, java.util.concurrent.TimeUnit.NANOSECONDS);
 
-            if (feeder != null) {
+            em.refresh(reservation);   // read before the lock may be stale (concurrent release / expiry)
+
+            if (feeder != null && reservation.isActive()) {
                 feeder.subtractReserved(reservation.getGrantedKw());
                 reservation.release(Reservation.ReleaseReason.SESSION_ENDED, Instant.now());
                 reservationRepo.save(reservation);
@@ -422,7 +450,7 @@ public class GridCapacityService {
                 r.getPriority(),
                 r.getStatus().name(),
                 r.getReleaseReason(),
-                r.getExpiresAt().equals(Instant.MAX) ? null : r.getExpiresAt(),
+                r.hasExpiry() ? r.getExpiresAt() : null,
                 r.getConfirmedAt(),
                 r.getCreatedAt()
         );

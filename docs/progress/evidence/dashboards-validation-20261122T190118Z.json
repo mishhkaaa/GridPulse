@@ -1,0 +1,504 @@
+{
+  "summary": {
+    "total": 69,
+    "data": 68,
+    "empty": 1,
+    "error": 0
+  },
+  "grafana": {
+    "provisioned": [
+      "gp-ev-grid",
+      "gp-kafka-events",
+      "gp-kafka-processing",
+      "gp-resilience-chaos",
+      "gp-resilience-recovery",
+      "gp-system-overview"
+    ],
+    "missing": []
+  },
+  "expressions": [
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Active charging sessions by status",
+      "expr": "sum by (status) (gridpulse_sessions_active)",
+      "status": "DATA",
+      "detail": "8 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Charging requests per second",
+      "expr": "sum(rate(gridpulse_charging_requests_total[1m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Grid capacity (kW)",
+      "expr": "sum by (feeder) (gridpulse_feeder_capacity_kw)",
+      "status": "DATA",
+      "detail": "15 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Allocated (reserved) power (kW)",
+      "expr": "sum by (feeder) (gridpulse_feeder_reserved_kw)",
+      "status": "DATA",
+      "detail": "15 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Available power (kW)",
+      "expr": "sum by (feeder) (gridpulse_feeder_available_kw)",
+      "status": "DATA",
+      "detail": "15 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Feeder utilisation",
+      "expr": "sum by (feeder) (gridpulse_feeder_reserved_kw) / sum by (feeder) (gridpulse_feeder_capacity_kw)",
+      "status": "DATA",
+      "detail": "15 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Allocation outcomes (per second)",
+      "expr": "sum by (outcome) (rate(gridpulse_allocations_total[1m]))",
+      "status": "DATA",
+      "detail": "3 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Allocation acceptance rate (5 min)",
+      "expr": "sum(increase(gridpulse_allocations_total{outcome=\"CREATED\"}[5m])) / sum(increase(gridpulse_allocations_total[5m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Allocation rejection rate (5 min)",
+      "expr": "sum(increase(gridpulse_allocations_total{outcome=~\"REJECTED.*\"}[5m])) / sum(increase(gridpulse_allocations_total[5m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Capacity violations (must stay 0)",
+      "expr": "sum(gridpulse_capacity_violations_total)",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Charging completions (per minute)",
+      "expr": "sum(increase(gridpulse_session_transitions_total{to=\"COMPLETED\"}[1m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Allocation queue size",
+      "expr": "sum(gridpulse_allocation_queue_size)",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Reservation operations (per second)",
+      "expr": "sum by (op, result) (rate(gridpulse_reservation_operations_total[1m]))",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-ev-grid",
+      "panel": "Reservation lock wait (mean, s)",
+      "expr": "rate(gridpulse_reservation_lock_wait_seconds_sum[1m]) / rate(gridpulse_reservation_lock_wait_seconds_count[1m])",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Outbox pending",
+      "expr": "gridpulse_outbox_pending",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Oldest outbox age",
+      "expr": "gridpulse_outbox_oldest_age_seconds",
+      "status": "DATA",
+      "detail": "4 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Consumer lag (if exposed)",
+      "expr": "kafka_consumer_fetch_manager_records_lag_max",
+      "status": "DATA",
+      "detail": "156 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Event processing p95",
+      "expr": "histogram_quantile(0.95, sum by (le,eventType) (rate(gridpulse_event_processing_seconds_bucket[1m])))",
+      "status": "DATA",
+      "detail": "16 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Duplicate events per second",
+      "expr": "sum by (service) (rate(gridpulse_events_duplicate_total[1m]))",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Unreplayed dead letters",
+      "expr": "gridpulse_dlq_unreplayed",
+      "status": "DATA",
+      "detail": "8 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Telemetry ingest lag",
+      "expr": "gridpulse_telemetry_ingest_lag_seconds",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Readings per second",
+      "expr": "sum(rate(gridpulse_meter_readings_ingested_total[1m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-kafka-events",
+      "panel": "Vehicles registered per second",
+      "expr": "sum(rate(gridpulse_vehicles_registered_total[1m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Events published (outbox relay, per second)",
+      "expr": "sum by (service) (rate(gridpulse_outbox_published_total[1m]))",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Events consumed (listener invocations, per second)",
+      "expr": "sum by (service) (rate(spring_kafka_listener_seconds_count[1m]))",
+      "status": "DATA",
+      "detail": "6 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Consumer lag (max records behind)",
+      "expr": "max by (service) (kafka_consumer_fetch_manager_records_lag_max)",
+      "status": "DATA",
+      "detail": "6 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Processing latency (mean per listener invocation)",
+      "expr": "sum by (service) (rate(spring_kafka_listener_seconds_sum[1m])) / sum by (service) (rate(spring_kafka_listener_seconds_count[1m]))",
+      "status": "DATA",
+      "detail": "6 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Event processing p95 (Person 2 services)",
+      "expr": "histogram_quantile(0.95, sum by (le, service) (rate(gridpulse_event_processing_seconds_bucket[1m])))",
+      "status": "DATA",
+      "detail": "3 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Duplicate events detected (per second)",
+      "expr": "sum by (service) (rate(gridpulse_events_duplicate_total[1m]))",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Retry attempts (Resilience4j, per second)",
+      "expr": "sum by (service, name) (rate(resilience4j_retry_calls_total{kind=~\".*with_retry\"}[1m]))",
+      "status": "DATA",
+      "detail": "3 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Dead letters (published to <topic>.dlq)",
+      "expr": "sum by (service, topic) (gridpulse_dlq_messages_total)",
+      "status": "EMPTY",
+      "detail": "0 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Unreplayed dead letters (Incident service view)",
+      "expr": "sum by (topic) (gridpulse_dlq_unreplayed)",
+      "status": "DATA",
+      "detail": "8 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Outbox backlog (pending events)",
+      "expr": "sum by (service) (gridpulse_outbox_pending)",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Oldest unpublished outbox event (s)",
+      "expr": "max by (service) (gridpulse_outbox_oldest_age_seconds)",
+      "status": "DATA",
+      "detail": "4 series"
+    },
+    {
+      "dashboard": "gp-kafka-processing",
+      "panel": "Outbox publish failures",
+      "expr": "sum by (service) (increase(gridpulse_outbox_publish_failures_total[5m]))",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Stations by status",
+      "expr": "sum by (status) (gridpulse_stations)",
+      "status": "DATA",
+      "detail": "2 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Chargers by status",
+      "expr": "sum by (status) (gridpulse_chargers)",
+      "status": "DATA",
+      "detail": "4 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Station availability ratio",
+      "expr": "gridpulse_station_availability_ratio",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Open incidents",
+      "expr": "sum by (type) (gridpulse_incidents_open)",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Incident recovery p95",
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(gridpulse_incident_recovery_seconds_bucket[5m])))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Ignored events (if exposed)",
+      "expr": "sum by (service) (rate(gridpulse_events_ignored_total[1m]))",
+      "status": "DATA",
+      "detail": "2 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Reconciliation findings",
+      "expr": "sum by (check) (rate(gridpulse_reconciliation_findings_total[1m]))",
+      "status": "DATA",
+      "detail": "2 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Simulator HTTP requests and errors",
+      "expr": "sum(rate(gridpulse_sim_http_requests_total[1m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Simulator HTTP requests and errors",
+      "expr": "sum(rate(gridpulse_sim_http_errors_total[1m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Simulator telemetry per second",
+      "expr": "sum(rate(gridpulse_sim_telemetry_readings_total[1m]))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-chaos",
+      "panel": "Simulator active sessions",
+      "expr": "gridpulse_sim_active_sessions",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Active incidents by type",
+      "expr": "sum by (type) (gridpulse_incidents_open)",
+      "status": "DATA",
+      "detail": "7 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Incidents opened (per hour)",
+      "expr": "sum by (type) (increase(gridpulse_incidents_total[1h]))",
+      "status": "DATA",
+      "detail": "3 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Service failures (targets down)",
+      "expr": "count(up{job=~\"gridpulse-services|gridpulse-infra-apps\"} == 0) or vector(0)",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Recovery duration p95 (incident open -> resolved)",
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(gridpulse_incident_recovery_seconds_bucket[1h])))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Circuit breaker OPEN (1 = open)",
+      "expr": "max by (service, name) (resilience4j_circuitbreaker_state{state=\"open\"})",
+      "status": "DATA",
+      "detail": "8 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Circuit breaker failure rate (%)",
+      "expr": "max by (service, name) (resilience4j_circuitbreaker_failure_rate)",
+      "status": "DATA",
+      "detail": "8 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Calls rejected by an open breaker (per second)",
+      "expr": "sum by (service, name) (rate(resilience4j_circuitbreaker_not_permitted_calls_total[1m]))",
+      "status": "DATA",
+      "detail": "8 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Retry attempts (per second)",
+      "expr": "sum by (service, name) (rate(resilience4j_retry_calls_total{kind=~\".*with_retry\"}[1m]))",
+      "status": "DATA",
+      "detail": "3 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Failed recoveries (incidents escalated)",
+      "expr": "sum(gridpulse_incidents_escalated_total)",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Reconciliation runs",
+      "expr": "sum by (status) (increase(gridpulse_reconciliation_runs_total[1h]))",
+      "status": "DATA",
+      "detail": "2 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Stations by status",
+      "expr": "sum by (status) (gridpulse_stations)",
+      "status": "DATA",
+      "detail": "2 series"
+    },
+    {
+      "dashboard": "gp-resilience-recovery",
+      "panel": "Chargers by status",
+      "expr": "sum by (status) (gridpulse_chargers)",
+      "status": "DATA",
+      "detail": "4 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Service availability (1 = up)",
+      "expr": "up{job=~\"gridpulse-services|gridpulse-infra-apps\"}",
+      "status": "DATA",
+      "detail": "9 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Request throughput (req/s)",
+      "expr": "sum by (service) (rate(http_server_requests_seconds_count[1m]))",
+      "status": "DATA",
+      "detail": "9 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Latency p50 / p95 / p99 (all services)",
+      "expr": "histogram_quantile(0.50, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[1m])))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Latency p50 / p95 / p99 (all services)",
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[1m])))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Latency p50 / p95 / p99 (all services)",
+      "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[1m])))",
+      "status": "DATA",
+      "detail": "1 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Latency p95 by service",
+      "expr": "histogram_quantile(0.95, sum by (le, service) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[1m])))",
+      "status": "DATA",
+      "detail": "8 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Error rate (5xx share of requests)",
+      "expr": "sum by (service) (rate(http_server_requests_seconds_count{status=~\"5..\"}[1m])) / sum by (service) (rate(http_server_requests_seconds_count[1m]))",
+      "status": "DATA",
+      "detail": "4 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Gateway requests by outcome (req/s)",
+      "expr": "sum by (outcome) (rate(spring_cloud_gateway_requests_seconds_count[1m]))",
+      "status": "DATA",
+      "detail": "3 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "CPU utilisation (process)",
+      "expr": "process_cpu_usage",
+      "status": "DATA",
+      "detail": "9 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "JVM heap used",
+      "expr": "sum by (service) (jvm_memory_used_bytes{area=\"heap\"})",
+      "status": "DATA",
+      "detail": "9 series"
+    },
+    {
+      "dashboard": "gp-system-overview",
+      "panel": "Service restarts (last hour)",
+      "expr": "changes(process_start_time_seconds[1h])",
+      "status": "DATA",
+      "detail": "10 series"
+    }
+  ]
+}

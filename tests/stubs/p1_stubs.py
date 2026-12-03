@@ -6,7 +6,7 @@ Vehicle/Station/Metering/Incident & Recovery and the simulator run end to end. E
 authoritative JSON Schema before sending, so the stubs cannot drift from the contract. There is no capacity algorithm here:
 a fixed grant is given (default 7.2 kW) and sessions are not capacity-limited except by simple proportional curtailment.
 
-    python tests/stubs/p1_stubs.py --kafka localhost:9092 --station-url http://localhost:8082
+    python tests/stubs/p1_stubs.py --kafka localhost:9092 --station-url http://127.0.0.1:8082
 """
 from __future__ import annotations
 
@@ -326,8 +326,8 @@ def serve(port: int, handler):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kafka", default="localhost:9092")
-    ap.add_argument("--station-url", default="http://localhost:8082")
+    ap.add_argument("--kafka", default="127.0.0.1:9092")
+    ap.add_argument("--station-url", default="http://127.0.0.1:8082")
     ap.add_argument("--grid-port", type=int, default=8083)
     ap.add_argument("--session-port", type=int, default=8085)
     ap.add_argument("--grant-kw", type=float, default=7.2)

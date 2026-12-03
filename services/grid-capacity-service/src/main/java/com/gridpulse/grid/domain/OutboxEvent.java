@@ -29,9 +29,11 @@ public class OutboxEvent {
     private String eventType;
 
     @Column(name = "payload", nullable = false, columnDefinition = "jsonb")
+    @org.hibernate.annotations.ColumnTransformer(write = "cast(? as jsonb)") // bind the String as jsonb (a plain varchar bind is rejected by PostgreSQL)
     private String payload;
 
     @Column(name = "headers", nullable = false, columnDefinition = "jsonb")
+    @org.hibernate.annotations.ColumnTransformer(write = "cast(? as jsonb)") // bind the String as jsonb (a plain varchar bind is rejected by PostgreSQL)
     private String headers = "{}";
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -49,6 +51,12 @@ public class OutboxEvent {
         this.eventType = eventType;
         this.payload = payload;
         this.createdAt = Instant.now();
+    }
+
+    /** Record headers stored with the event (traceparent, x-correlation-id): the relay runs on another thread and must keep the original trace. */
+    public OutboxEvent withHeaders(String headersJson) {
+        this.headers = headersJson;
+        return this;
     }
 
     public void markPublished() {

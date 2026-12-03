@@ -43,6 +43,15 @@ public class GridCapacityClient {
     }
 
     /**
+     * A bare {@code new RestTemplate()} has no ObservationRegistry: no client span and no traceparent header, so the called service's server span started
+     * a SEPARATE trace (found by the tracing verification: REST calls were missing from the distributed trace). The registry is set when Spring provides it.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setObservationRegistry(io.micrometer.observation.ObservationRegistry registry) {
+        this.restTemplate.setObservationRegistry(registry);
+    }
+
+    /**
      * S2: Reserve capacity on a feeder. Idempotent on requestId.
      * @return ReservationResponse or null if rejected (409 INSUFFICIENT_CAPACITY)
      * @throws GridUnavailableException if Grid is down / circuit open
@@ -65,8 +74,10 @@ public class GridCapacityClient {
             var response = restTemplate.postForEntity(
                     baseUrl + "/api/v1/reservations",
                     new HttpEntity<>(body, jsonHeaders()),
-                    JsonNode.class);
-            var node = response.getBody();
+                    String.class);
+            // Read the body as text and parse it with the Jackson 2 ObjectMapper this class already uses: under Spring Framework 7 RestTemplate's
+            // message converters are Jackson 3, which cannot deserialize the Jackson 2 JsonNode type (every call failed with "Type definition error").
+            var node = parseJson(objectMapper, response.getBody());
             return parseReservation(node);
         } catch (HttpClientErrorException e) {
             if (e.getStatusCode() == HttpStatus.CONFLICT) {
@@ -131,5 +142,13 @@ public class GridCapacityClient {
 
     public static class GridUnavailableException extends RuntimeException {
         public GridUnavailableException(String msg, Throwable cause) { super(msg, cause); }
+    }
+
+    private static JsonNode parseJson(com.fasterxml.jackson.databind.ObjectMapper mapper, String body) {
+        try {
+            return mapper.readTree(body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("unparseable response body: " + e.getOriginalMessage(), e);
+        }
     }
 }

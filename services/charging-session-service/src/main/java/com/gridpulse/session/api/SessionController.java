@@ -27,7 +27,8 @@ public class SessionController {
         var session = service.createSession(req, idempotencyKey);
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(session.getSessionId()).toUri();
-        return ResponseEntity.created(location).body(SessionDto.from(session));
+        // Contract: POST /sessions answers 202 Accepted (durably stored; allocation is asynchronous) with a Location header.
+        return ResponseEntity.accepted().location(location).body(SessionDto.from(session));
     }
 
     @GetMapping

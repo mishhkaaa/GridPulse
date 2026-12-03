@@ -24,6 +24,9 @@ import java.util.UUID;
 public class GridEventConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(GridEventConsumer.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER = "allocation-service-grid";
 
     private final ProcessedEventRepository processedEventRepo;
@@ -55,6 +58,7 @@ public class GridEventConsumer {
             var eventType = node.path("eventType").asText();
 
             if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER, eventId)) {
+                if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER).increment();
                 ignoredCounter.increment();
                 ack.acknowledge();
                 return;

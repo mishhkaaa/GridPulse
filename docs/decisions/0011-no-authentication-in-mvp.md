@@ -1,6 +1,6 @@
 # ADR-0011: No authentication/authorization in the MVP
 
-- Status: **Accepted** (2026-11-13, initial architecture; amend by a new ADR, do not rewrite history)
+- Status: **Superseded by [ADR-0020](0020-gateway-jwt-authentication-and-kubernetes-deployment.md)** (2026-11-24; was Accepted 2026-11-13). Kept as history.
 - Deciders: Person 1, Person 2 (to be confirmed by both at the first sync - see [open-decisions](open-decisions.md) OD-00)
 
 ## Context

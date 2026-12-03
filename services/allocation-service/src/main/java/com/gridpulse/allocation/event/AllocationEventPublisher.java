@@ -32,7 +32,7 @@ public class AllocationEventPublisher {
                                           UUID stationId, UUID chargerId, UUID feederId,
                                           UUID reservationId, BigDecimal grantedKw,
                                           BigDecimal energyKwh, Instant reservationExpiresAt,
-                                          UUID correlationId, UUID causationId) {
+                                          UUID correlationId, UUID causationId, int attempt) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("allocationId", allocationId.toString());
         payload.put("sessionId", sessionId.toString());
@@ -45,6 +45,7 @@ public class AllocationEventPublisher {
         payload.put("energyRequestedKwh", energyKwh);
         payload.put("reservationExpiresAt", reservationExpiresAt.toString());
         payload.put("algorithmVersion", "deadline-weighted-1");
+        payload.put("attempt", attempt);
         writeOutbox("allocation.created", sessionId.toString(), sessionId, correlationId, causationId, payload);
     }
 
@@ -71,13 +72,30 @@ public class AllocationEventPublisher {
             envelope.put("producer", PRODUCER);
             envelope.put("aggregateType", "Session");
             envelope.put("aggregateId", aggregateId.toString());
-            envelope.put("correlationId", correlationId != null ? correlationId.toString() : UUID.randomUUID().toString());
+            // The session id is the workflow correlation id: one stable id for charging.requested -> allocation -> charging -> release (docs/contracts/event-catalog.md envelope)
+            envelope.put("correlationId", aggregateId.toString());
             envelope.put("causationId", causationId != null ? causationId.toString() : null);
             envelope.put("payload", payloadObj);
             var json = objectMapper.writeValueAsString(envelope);
-            outboxRepo.save(new OutboxEvent(eventId, TOPIC, key, eventType, json));
+            outboxRepo.save(new OutboxEvent(eventId, TOPIC, key, eventType, json)
+                    .withHeaders(outboxHeaders(String.valueOf(envelope.get("correlationId")))));
         } catch (Exception e) {
             throw new RuntimeException("Failed to write outbox event: " + eventType, e);
         }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.tracing.Tracer tracer;
+
+    /** Headers persisted with the outbox row: W3C traceparent of the CURRENT span (the relay publishes later, on another thread) and the correlation id. */
+    private String outboxHeaders(String correlationId) {
+        var sb = new StringBuilder("{\"x-correlation-id\":\"").append(correlationId).append('"');
+        var span = tracer == null ? null : tracer.currentSpan();
+        if (span != null) {
+            var c = span.context();
+            sb.append(",\"traceparent\":\"00-").append(c.traceId()).append('-').append(c.spanId()).append('-')
+              .append(Boolean.FALSE.equals(c.sampled()) ? "00" : "01").append('"');
+        }
+        return sb.append('}').toString();
     }
 }

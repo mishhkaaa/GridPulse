@@ -32,6 +32,9 @@ import java.util.UUID;
 public class AllocationService {
 
     private static final Logger log = LoggerFactory.getLogger(AllocationService.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER = "allocation-service";
 
     private final AllocationRequestRepository requestRepo;
@@ -48,6 +51,15 @@ public class AllocationService {
     private final Counter allocationRejectedRetryableCounter;
     private final Counter allocationRejectedFinalCounter;
     private final Timer allocationDurationTimer;
+
+    /** When this process started: the VEHICLE_UNKNOWN grace never counts time before it (see evaluateRequest). */
+    private final Instant startedAt = Instant.now();
+
+    @Value("${gridpulse.allocation.vehicle-unknown-grace-sec:60}")
+    private long vehicleUnknownGraceSec;
+
+    @Value("${gridpulse.allocation.max-claim-attempts:25}")
+    private int maxClaimAttempts;
 
     @Value("${gridpulse.allocation.queue.batch-size:20}")
     private int queueBatchSize;
@@ -98,6 +110,7 @@ public class AllocationService {
                                          Instant departureAt, int attempt, UUID correlationId) {
         // Idempotency check
         if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER, eventId)) {
+            if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER).increment();
             log.debug("Event {} already processed", eventId);
             return;
         }
@@ -129,6 +142,11 @@ public class AllocationService {
         var req = requestRepo.findById(sessionId)
                 .orElseGet(() -> AllocationRequest.create(sessionId, vehicleId, stationId,
                         initialSoc, targetSoc, departureAt, attempt));
+        if (attempt > req.getAttempt()) {
+            // The session lost its allocation and asks for a new round. The stored request must move to that round (found by the grid-kill chaos run):
+            // before, it kept attempt N and its old state, Allocation decided for round N, Session discarded that as stale, and the session waited until departure.
+            req.startNewAttempt(attempt);
+        }
         req = requestRepo.save(req);
 
         processedEventRepo.save(new ProcessedEvent(CONSUMER, eventId));
@@ -158,7 +176,18 @@ public class AllocationService {
         var vehicleOpt = vehicleRepo.findById(req.getVehicleId());
         if (vehicleOpt.isEmpty()) {
             log.warn("Vehicle {} not found in read model for session {}", req.getVehicleId(), req.getSessionId());
-            rejectRetryable(req, "VEHICLE_UNKNOWN", correlationId, causationId);
+            // The vehicle read model is fed by vehicle.registered events and may lag briefly: retry for a bounded grace period only.
+            // A vehicle still unknown after that is a permanent validation failure, not something to retry forever.
+            // The grace only counts time in which THIS process was running: while Allocation is down (or still replaying the Kafka backlog after a
+            // restart) the vehicle read model cannot be complete, so a vehicle must not be judged unknown. Found by the grid/allocation chaos runs:
+            // measuring from waitingSince alone failed sessions that had waited out an Allocation outage.
+            var waitedSince = req.getWaitingSince() != null ? req.getWaitingSince() : req.getCreatedAt();
+            var since = waitedSince.isAfter(startedAt) ? waitedSince : startedAt;
+            if (java.time.Duration.between(since, Instant.now()).getSeconds() >= vehicleUnknownGraceSec) {
+                rejectFinal(req, "VEHICLE_UNKNOWN", correlationId, causationId);
+            } else {
+                rejectRetryable(req, "VEHICLE_UNKNOWN", correlationId, causationId);
+            }
             return;
         }
         var vehicle = vehicleOpt.get();
@@ -167,6 +196,12 @@ public class AllocationService {
         var candidates = req.getStationId() != null
                 ? chargerRepo.findAvailableByStation(req.getStationId())
                 : chargerRepo.findAvailable();
+        // The charger read model only knows station-level availability, not claims. Drop the chargers this service itself has already allocated: asking
+        // Station about them costs a REST round trip each, and under load that serial cost throttled the whole allocation pipeline (stress run).
+        var held = new java.util.HashSet<>(decisionRepo.findChargersHeldByActiveAllocations());
+        if (!held.isEmpty()) {
+            candidates = candidates.stream().filter(c -> !held.contains(c.getChargerId())).toList();
+        }
 
         // Compute proposal
         var proposal = algorithm.compute(vehicle, req.getInitialSoc(), req.getTargetSoc(),
@@ -182,7 +217,7 @@ public class AllocationService {
             return;
         }
 
-        // Try up to 3 charger candidates
+        // Try the candidate chargers in preference order (bounded by gridpulse.allocation.max-claim-attempts)
         var executed = executeReserveAndClaim(req, proposal, vehicle, candidates, policy, correlationId, causationId);
         allocationDurationTimer.record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
         if (!executed) {
@@ -195,11 +230,12 @@ public class AllocationService {
                                             List<com.gridpulse.allocation.domain.ChargerProfile> candidates,
                                             PolicyService.PolicySnapshot policy,
                                             UUID correlationId, UUID causationId) {
-        // Try up to 3 candidate chargers (S3 -> S2)
+        // Try candidate chargers (S3 -> S2). The read model does not know which chargers are claimed right now, so under load the best few are
+        // always taken: trying only 3 sent every later request to the slow retry queue although dozens of chargers were free (found by the stress run).
         var triedChargers = new java.util.HashSet<UUID>();
         int candidateCount = 0;
 
-        while (candidateCount < 3) {
+        while (candidateCount < maxClaimAttempts) {
             var chargerId = proposal.chargerId();
             if (triedChargers.contains(chargerId)) break;
             triedChargers.add(chargerId);
@@ -277,7 +313,7 @@ public class AllocationService {
                 chargerRepo.findById(chargerId).map(c -> c.getStationId()).orElse(UUID.randomUUID()),
                 chargerId, proposal.feederId(), reservation.reservationId(),
                 reservation.grantedKw(), proposal.energyRequestedKwh(),
-                reservation.expiresAt(), correlationId, causationId);
+                reservation.expiresAt(), correlationId, causationId, req.getAttempt());
 
         allocationCreatedCounter.increment();
         log.info("Allocation created: session={} allocationId={} charger={} feeder={} granted={}kW",
@@ -296,6 +332,12 @@ public class AllocationService {
 
     private void reject(AllocationRequest req, String reason, boolean retryable,
                          AllocationDecision.Outcome outcome, UUID correlationId, UUID causationId) {
+        // A queued request that is re-evaluated and rejected for the SAME retryable reason has already been told so:
+        // do not write another decision or publish another allocation.rejected on every tick (event flood).
+        if (retryable && req.getState() == AllocationRequest.State.WAITING && reason.equals(req.getLastRejection())) {
+            log.debug("Session {} still waiting ({}), not re-announcing", req.getSessionId(), reason);
+            return;
+        }
         var allocationId = deriveAllocationId(req.getSessionId(), req.getAttempt(), req.getTryNo());
         var decision = AllocationDecision.rejected(allocationId, req.getSessionId(), req.getAttempt(), outcome, reason);
         decisionRepo.save(decision);
@@ -347,6 +389,7 @@ public class AllocationService {
     @Transactional
     public void handleSessionTerminal(UUID eventId, UUID sessionId) {
         if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER + "-terminal", eventId)) {
+            if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER + "-terminal").increment();
             return;
         }
         requestRepo.findById(sessionId).ifPresent(req -> {

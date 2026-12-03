@@ -1,0 +1,119 @@
+{
+  "scenario": "duplicate-delivery",
+  "startedAt": "2026-11-21T20:28:13.536Z",
+  "finishedAt": "2026-11-21T20:29:04.437Z",
+  "faultDurationSec": 10,
+  "environment": "isolated local stack: Person 2 services + Person 1 REAL services",
+  "passed": true,
+  "timeline": {
+    "start": "2026-11-21T20:28:13.536Z",
+    "duplicates_published": "2026-11-21T20:28:35.043Z",
+    "end": "2026-11-21T20:29:04.437Z"
+  },
+  "metrics": {
+    "before": {
+      "vehicle": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0
+      },
+      "station": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 651.0,
+        "gridpulse_station_offline_total": 8.0
+      },
+      "metering": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_meter_readings_ingested_total": 74.0,
+        "gridpulse_meter_readings_duplicate_total": 0.0,
+        "gridpulse_meter_readings_invalid_total": 0.0
+      },
+      "incident": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 681.0,
+        "gridpulse_incidents_total": 39.0
+      }
+    },
+    "after": {
+      "vehicle": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 0.0
+      },
+      "station": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 1011.0,
+        "gridpulse_station_offline_total": 8.0
+      },
+      "metering": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_meter_readings_ingested_total": 74.0,
+        "gridpulse_meter_readings_duplicate_total": 0.0,
+        "gridpulse_meter_readings_invalid_total": 0.0
+      },
+      "incident": {
+        "gridpulse_outbox_pending": 0.0,
+        "gridpulse_events_duplicate_total": 1041.0,
+        "gridpulse_incidents_total": 39.0
+      }
+    }
+  },
+  "notes": [
+    "duplicate-delivery attribution scope: 29 entity ids referenced by 180 replayed events"
+  ],
+  "error": null,
+  "counts": {
+    "passed": 7,
+    "failed": 0,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "precondition: the entities under test are quiescent before duplicates are injected",
+      "status": "PASS",
+      "detail": "scoped state stable for 6 s",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "state unchanged after redelivery: claims and incidents OF THE REPLAYED ENTITIES identical",
+      "status": "PASS",
+      "detail": "540 duplicate messages published",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "no NEW incident events (new eventIds) about the replayed entities were published as a result of the duplicates",
+      "status": "PASS",
+      "detail": "the republished copies carry their original eventIds, so the set of distinct ids must not grow",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "station: duplicate-event counter increased (dedupe is doing the work)",
+      "status": "PASS",
+      "detail": "651 -> 1011",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "incident: duplicate-event counter increased (dedupe is doing the work)",
+      "status": "PASS",
+      "detail": "681 -> 1041",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "no duplicate unresolved incidents per (type, subject)",
+      "status": "PASS",
+      "detail": "25 unresolved, 0 duplicated",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "INV-3 at most one active claim per charger and per session",
+      "status": "PASS",
+      "detail": "0 active claims, 0 violations",
+      "verified_against": "p2",
+      "extra": {}
+    }
+  ]
+}

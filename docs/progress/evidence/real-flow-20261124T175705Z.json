@@ -1,0 +1,291 @@
+{
+  "startedAt": "2026-11-24T17:57:05.541Z",
+  "finishedAt": "2026-11-24T18:03:51.029Z",
+  "environment": "REAL seven services, no stubs",
+  "scenario": "simulator/scenarios/real-flow-gateway.json",
+  "passed": true,
+  "ids": {
+    "planSha256": "55b123698969164e4a516186083ce9a978bada179f872c3f28d544805414f516",
+    "feeder": "4be9689a-b05e-4d5a-b617-838301f2e19c",
+    "station": "c93fa640-7c56-4ab0-bffe-8f9707610beb",
+    "chargers": [
+      "59f0fd39-ca85-4cb7-9552-070741a80f04",
+      "6a971cdf-0a58-4d15-9f70-3b67dfecd33c"
+    ],
+    "vehicles": [
+      "b6d3d282-f006-495b-9b2d-d7b0425dd9ab",
+      "ac1133e9-9c99-4ffe-9e07-4f0beaf4bc25"
+    ],
+    "sessions": [
+      "5f608726-fbad-4e4c-a1e5-9dce122a52a9",
+      "639051cc-603b-45ff-aa01-e7dcd84012d5"
+    ]
+  },
+  "sessionsByStatus": {
+    "COMPLETED": 2
+  },
+  "eventsPerType": {
+    "vehicle.registered": 2,
+    "station.registered": 1,
+    "station.offline": 1,
+    "grid.reservation.released": 2,
+    "allocation.created": 2,
+    "charging.requested": 2,
+    "charging.started": 2,
+    "charging.completed": 2,
+    "incident.created": 1
+  },
+  "schemaViolations": {},
+  "dlqEndOffsets": {
+    "gridpulse.vehicle.events.v1.dlq": 0,
+    "gridpulse.station.events.v1.dlq": 0,
+    "gridpulse.grid.events.v1.dlq": 0,
+    "gridpulse.allocation.events.v1.dlq": 0,
+    "gridpulse.session.events.v1.dlq": 0,
+    "gridpulse.incident.events.v1.dlq": 0,
+    "gridpulse.telemetry.raw.v1.dlq": 0,
+    "gridpulse.metering.progress.v1.dlq": 0
+  },
+  "simulator": {
+    "runId": "7fa36151-46f9-4379-b4a2-d915bb7ec9c6",
+    "scenarioName": "real-stack-flow",
+    "scenarioSha256": "b1547c7b18da988b004a0d381aaeef08e6b88607b034734198c0545da9b6c6d3",
+    "actionPlanSha256": "55b123698969164e4a516186083ce9a978bada179f872c3f28d544805414f516",
+    "seed": 20261118,
+    "speed": 4,
+    "wallStartedAt": "2026-11-24T17:57:23.183Z",
+    "wallFinishedAt": "2026-11-24T18:00:30.338Z",
+    "simDurationSec": 600.0,
+    "counts": {
+      "vehiclesRegistered": 2,
+      "stationsRegistered": 1,
+      "feedersCreated": 1,
+      "sessionsRequested": 2,
+      "sessionsCancelled": 0,
+      "faultsInjected": 0,
+      "telemetryReadingsSent": 44,
+      "telemetrySendErrors": 0
+    },
+    "http": {
+      "requests": 356,
+      "errors": 0,
+      "statusCounts": {
+        "201": 4,
+        "204": 80,
+        "202": 2,
+        "200": 270
+      },
+      "latencyMs": {
+        "p50": 61.071,
+        "p95": 171.563,
+        "p99": 2094.133
+      }
+    }
+  },
+  "checks": [
+    {
+      "step": "0",
+      "check": "all gridpulse pods Ready (kubectl)",
+      "status": "PASS",
+      "detail": "allocation-service-74d8d9cb5f-ghgkb=true api-gateway-85bcc74688-bdndd=true charging-session-service-78d67c96f5-t8bcv=true discovery-server-775cb4559b-72j7t=true frontend-846949b9bd-cqrrw=true grid-cap"
+    },
+    {
+      "step": "sim",
+      "check": "simulator finished",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "sim",
+      "check": "simulator HTTP: no 5xx / transport errors",
+      "status": "PASS",
+      "detail": "{'201': 4, '204': 80, '202': 2, '200': 270}"
+    },
+    {
+      "step": "1",
+      "check": "vehicle registered in Vehicle Service",
+      "status": "PASS",
+      "detail": "vehicleId=b6d3d282-f006-495b-9b2d-d7b0425dd9ab v0"
+    },
+    {
+      "step": "2",
+      "check": "station + 2 chargers registered",
+      "status": "PASS",
+      "detail": "stationId=c93fa640-7c56-4ab0-bffe-8f9707610beb chargers=['59f0fd39', '6a971cdf']"
+    },
+    {
+      "step": "3",
+      "check": "feeder capacity configured (50 kW)",
+      "status": "PASS",
+      "detail": "feederId=4be9689a-b05e-4d5a-b617-838301f2e19c capacity=50.0"
+    },
+    {
+      "step": "4",
+      "check": "charging requests accepted (HTTP 202)",
+      "status": "PASS",
+      "detail": "2 requests, statuses [202]"
+    },
+    {
+      "step": "4",
+      "check": "every vehicle got a session (2 expected)",
+      "status": "PASS",
+      "detail": "2 sessions found"
+    },
+    {
+      "step": "10",
+      "check": "ALL 2 sessions COMPLETED (decided by Metering progress -> Session, none stuck/failed/cancelled)",
+      "status": "PASS",
+      "detail": "{'COMPLETED': 2}"
+    },
+    {
+      "step": "6",
+      "check": "two sessions charged on two DIFFERENT chargers at the same time (charger exclusivity + candidate fallback)",
+      "status": "PASS",
+      "detail": "5f608726@59f0fd39 17:57:43-18:00:29 / 639051cc@6a971cdf 17:57:44-18:00:29"
+    },
+    {
+      "step": "8",
+      "check": "[5f608726] transitions form a valid path REQUESTED->RESERVED->CHARGING->COMPLETED",
+      "status": "PASS",
+      "detail": "REQUESTED -> RESERVED -> CHARGING -> COMPLETED"
+    },
+    {
+      "step": "5",
+      "check": "[5f608726] allocation decision CREATED within charger/vehicle limits",
+      "status": "PASS",
+      "detail": "allocationId=3a627dd9-f818-3ca1-8698-0e2966981831 grantedKw=6.637 algo=deadline-weighted-1"
+    },
+    {
+      "step": "6",
+      "check": "[5f608726] charger claim held for the session on the REAL Station API",
+      "status": "PASS",
+      "detail": "chargerId=59f0fd39-ca85-4cb7-9552-070741a80f04 final claim status=RELEASED"
+    },
+    {
+      "step": "7",
+      "check": "[5f608726] reservation was confirmed then released with SESSION_ENDED",
+      "status": "PASS",
+      "detail": "reservationId=90f1a073-1dad-4a7e-8d82-7b1990099ec4 grantedKw=6.637 reason=SESSION_ENDED"
+    },
+    {
+      "step": "8",
+      "check": "[5f608726] session CHARGING started on the claimed charger",
+      "status": "PASS",
+      "detail": "startedAt=2026-11-24T17:57:43.153381Z"
+    },
+    {
+      "step": "9",
+      "check": "[5f608726] meter readings ingested; delivered energy >= requested; no gaps",
+      "status": "PASS",
+      "detail": "delivered=1.2168 requested=1.2 readings=22"
+    },
+    {
+      "step": "12",
+      "check": "[5f608726] charger AVAILABLE again after the session ended",
+      "status": "PASS",
+      "detail": "chargerId=59f0fd39-ca85-4cb7-9552-070741a80f04"
+    },
+    {
+      "step": "DB",
+      "check": "[5f608726] database-backed state agrees (session_db / grid_db / station_db)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "8",
+      "check": "[639051cc] transitions form a valid path REQUESTED->RESERVED->CHARGING->COMPLETED",
+      "status": "PASS",
+      "detail": "REQUESTED -> RESERVED -> CHARGING -> COMPLETED"
+    },
+    {
+      "step": "5",
+      "check": "[639051cc] allocation decision CREATED within charger/vehicle limits",
+      "status": "PASS",
+      "detail": "allocationId=01fd350e-1061-3b52-ac2f-d88569b41f1d grantedKw=6.64 algo=deadline-weighted-1"
+    },
+    {
+      "step": "6",
+      "check": "[639051cc] charger claim held for the session on the REAL Station API",
+      "status": "PASS",
+      "detail": "chargerId=6a971cdf-0a58-4d15-9f70-3b67dfecd33c final claim status=RELEASED"
+    },
+    {
+      "step": "7",
+      "check": "[639051cc] reservation was confirmed then released with SESSION_ENDED",
+      "status": "PASS",
+      "detail": "reservationId=fea5aa0c-3d17-4fa3-8678-fe5bf86842f9 grantedKw=6.64 reason=SESSION_ENDED"
+    },
+    {
+      "step": "8",
+      "check": "[639051cc] session CHARGING started on the claimed charger",
+      "status": "PASS",
+      "detail": "startedAt=2026-11-24T17:57:44.691721Z"
+    },
+    {
+      "step": "9",
+      "check": "[639051cc] meter readings ingested; delivered energy >= requested; no gaps",
+      "status": "PASS",
+      "detail": "delivered=1.2173 requested=1.2 readings=22"
+    },
+    {
+      "step": "12",
+      "check": "[639051cc] charger AVAILABLE again after the session ended",
+      "status": "PASS",
+      "detail": "chargerId=6a971cdf-0a58-4d15-9f70-3b67dfecd33c"
+    },
+    {
+      "step": "DB",
+      "check": "[639051cc] database-backed state agrees (session_db / grid_db / station_db)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "11",
+      "check": "feeder audit consistent (INV-1: stored counter == recomputed sum <= capacity)",
+      "status": "PASS",
+      "detail": "{'feederId': '4be9689a-b05e-4d5a-b617-838301f2e19c', 'capacityKw': 50.0, 'storedCommittedKw': 0.0, 'recomputedCommittedKw': 0, 'consistent': True}"
+    },
+    {
+      "step": "11",
+      "check": "committed power is 0 after all sessions ended (capacity released)",
+      "status": "PASS",
+      "detail": "committed=0 kW"
+    },
+    {
+      "step": "12",
+      "check": "all 15 events of the run conform to the approved JSON Schemas",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "12",
+      "check": "event IDs unique across the run (no accidental duplicate publication)",
+      "status": "PASS",
+      "detail": "0 repeated ids"
+    },
+    {
+      "step": "12",
+      "check": "every event carries a correlationId (UUID)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "12",
+      "check": "session 5f608726: all 5 charging/allocation/grid events share ONE stable workflow correlationId (== sessionId)",
+      "status": "PASS",
+      "detail": "distinct=['5f608726']"
+    },
+    {
+      "step": "12",
+      "check": "session 639051cc: all 5 charging/allocation/grid events share ONE stable workflow correlationId (== sessionId)",
+      "status": "PASS",
+      "detail": "distinct=['639051cc']"
+    },
+    {
+      "step": "outbox",
+      "check": "no unpublished outbox rows left in any of the 7 databases",
+      "status": "PASS",
+      "detail": "{'vehicle_db': '0', 'station_db': '0', 'grid_db': '0', 'allocation_db': '0', 'session_db': '0', 'metering_db': '0', 'incident_db': '0'}"
+    }
+  ]
+}

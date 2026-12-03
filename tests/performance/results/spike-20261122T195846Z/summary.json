@@ -1,0 +1,166 @@
+{
+  "experiment": "spike",
+  "finishedAt": "2026-11-22T19:58:46.923564+00:00",
+  "params": {
+    "base": 5.0,
+    "peak": 25.0,
+    "baseSec": 30.0,
+    "peakSec": 20.0,
+    "recoverSec": 60.0,
+    "warmupSec": 15.0,
+    "factor": 5.0,
+    "label": "rep1"
+  },
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.7",
+    "machine": {
+      "ramGb": 15.6,
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+      "logicalCpus": 12
+    },
+    "note": "ALL seven services, the gateway, PostgreSQL, Kafka, Redis, Prometheus, Tempo, Grafana and the load driver share ONE laptop; JVMs run with -Xmx384m. Numbers describe this environment, not a production deployment."
+  },
+  "fixture": {
+    "tag": "S21",
+    "chargers": 100,
+    "feederKw": 20000.0,
+    "vehicles": 3000
+  },
+  "steps": [
+    {
+      "step": "base",
+      "offeredRps": 5.0,
+      "seconds": 30.0,
+      "issued": 150,
+      "accepted202": 150,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 4.99,
+      "p50ms": 184.15280000772327,
+      "p95ms": 648.5876000951976,
+      "p99ms": 1242.519799969159,
+      "maxMs": 1383.2984999753535,
+      "codes": {
+        "202": 150
+      },
+      "startedAt": 1795377217.5902698,
+      "endedAt": 1795377247.6512225
+    },
+    {
+      "step": "SPIKE",
+      "offeredRps": 25.0,
+      "seconds": 20.0,
+      "issued": 500,
+      "accepted202": 187,
+      "failed": 313,
+      "errorRate": 0.626,
+      "achievedRps": 7.73,
+      "p50ms": 3531.699899933301,
+      "p95ms": 12722.192799905315,
+      "p99ms": 16125.492400024086,
+      "maxMs": 17571.183199994266,
+      "codes": {
+        "202": 187,
+        "502": 313
+      },
+      "startedAt": 1795377247.6517544,
+      "endedAt": 1795377271.8339224
+    },
+    {
+      "step": "recovery",
+      "offeredRps": 5.0,
+      "seconds": 60.0,
+      "issued": 300,
+      "accepted202": 299,
+      "failed": 1,
+      "errorRate": 0.0033,
+      "achievedRps": 4.99,
+      "p50ms": 70.2393000246957,
+      "p95ms": 288.22630003560334,
+      "p99ms": 603.9141000946984,
+      "maxMs": 814.2611000221223,
+      "codes": {
+        "502": 1,
+        "202": 299
+      },
+      "startedAt": 1795377271.834687,
+      "endedAt": 1795377331.7620692
+    }
+  ],
+  "stages": {
+    "windowSec": 114.2,
+    "1_httpRequestsIssuedPerSec": 8.32,
+    "2_httpAcknowledged202PerSec": 5.57,
+    "3_allocationDecisionsPerSec": 5.57,
+    "3_allocationDecisionsByOutcome": {
+      "REJECTED_RETRYABLE": 566,
+      "CREATED": 70
+    },
+    "4_sessionsAdmittedToChargingPerSec": 0.613,
+    "5_sessionsCompletedPerSec": 0.0,
+    "5_sessionsCompleted": 0
+  },
+  "sessionsAccepted": 636,
+  "reachedCharging": 70,
+  "timeToChargingSec": {
+    "p50": 3.22,
+    "p95": 8.94,
+    "p99": 9.78,
+    "max": 10.02
+  },
+  "finalStates": {
+    "PAUSED": 1,
+    "CHARGING": 69,
+    "WAITING": 566
+  },
+  "peakCpu": {
+    "allocation": 0.1275,
+    "api-gateway": 0.1005,
+    "charging-session": 0.171,
+    "discovery-server": 0.0403,
+    "grid-capacity": 0.1195,
+    "incident-recovery": 0.2009,
+    "metering": 0.0903,
+    "station": 0.1328,
+    "vehicle": 0.2551
+  },
+  "peakLag": {
+    "allocation": 38.0,
+    "charging-session": 0,
+    "grid-capacity": 0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 0
+  },
+  "peakOutbox": {
+    "allocation": 2.0,
+    "charging-session": 46.0,
+    "grid-capacity": 0,
+    "incident-recovery": 23.0,
+    "metering": 0,
+    "station": 11.0,
+    "vehicle": 0
+  },
+  "peakHikariActive": {
+    "allocation": 3.0,
+    "charging-session": 3.0,
+    "grid-capacity": 2.0,
+    "incident-recovery": 2.0,
+    "metering": 2.0,
+    "station": 2.0,
+    "vehicle": 1.0
+  },
+  "peakHikariPending": {
+    "allocation": 0,
+    "charging-session": 0,
+    "grid-capacity": 0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 0,
+    "vehicle": 0
+  },
+  "peakAllocQueue": 566.0,
+  "kafkaDrainAfterLoadSec": null,
+  "spikeRecoverySecAfterPeak": 75.9
+}

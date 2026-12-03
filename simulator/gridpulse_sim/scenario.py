@@ -95,4 +95,4 @@ def canonical_sha256(scn: dict[str, Any]) -> str:
 def target_url(scn: dict[str, Any], service: str) -> str:
     """service in {vehicle, station, grid, session}; per-service override, else the gateway."""
     t = scn.get("targets", {})
-    return (t.get(f"{service}Url") or t.get("gatewayUrl") or "http://localhost:8080").rstrip("/")
+    return (t.get(f"{service}Url") or t.get("gatewayUrl") or "http://127.0.0.1:8080").rstrip("/")

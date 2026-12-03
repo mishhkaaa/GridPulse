@@ -120,6 +120,11 @@
         "algorithmVersion": {
           "type": "string",
           "minLength": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Allocation round this allocation answers (CP-2, optional). Absent = round 1. Lets the Charging Session discard an allocation of a superseded round."
         }
       }
     }

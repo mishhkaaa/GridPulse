@@ -18,6 +18,9 @@ Usage
 """
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import argparse
 import ast
 import json
@@ -62,9 +65,24 @@ def _svc(name: str, port: int, jar: str) -> Target:
 TARGETS = {t.name: t for t in [
     _svc("vehicle", 8081, "vehicle-service"), _svc("station", 8082, "station-service"), _svc("metering", 8086, "metering-service"),
     _svc("incident", 8087, "incident-recovery-service"),
+    _svc("grid", 8083, "grid-capacity-service"), _svc("session", 8085, "charging-session-service"),
     Target("allocation", "process", 8084, r"allocation-service[\\/]target[\\/]allocation-service-[0-9.]+(-SNAPSHOT)?\.jar", external=True),
-    Target("kafka", "container", container="gridpulse-kafka-1", infra=True),
+    Target("kafka", "container", container=os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1", infra=True),
 ]}
+
+
+# Runtime: "process" = host-process stack (scripts/stack-up.sh); "compose" = the services are CONTAINERS of the isolated project (scripts/iso-env.sh).
+# In compose mode a fault is `docker kill` / `docker start` of exactly <project>-<service>-1, and the project must be an isolated one.
+RUNTIME = os.environ.get("GRIDPULSE_RUNTIME", "process")
+PROJECT = os.environ.get("GRIDPULSE_PROJECT", "gridpulse")
+SERVICE_OF = {"vehicle": "vehicle-service", "station": "station-service", "grid": "grid-capacity-service", "allocation": "allocation-service",
+              "session": "charging-session-service", "metering": "metering-service", "incident": "incident-recovery-service"}
+
+
+def container_of(t: "Target") -> str:
+    if not re.fullmatch(r"gridpulse-iso(-[a-z0-9]+)*", PROJECT):
+        raise RuntimeError(f"compose runtime refuses project '{PROJECT}': only isolated projects (gridpulse-iso*) may be faulted")
+    return f"{PROJECT}-{SERVICE_OF[t.name]}-1"
 
 
 def run(cmd: list[str], timeout: int = 60, **kw) -> subprocess.CompletedProcess:
@@ -112,7 +130,7 @@ def find_process(t: Target) -> dict[int, str]:
 
 def healthy(t: Target) -> bool:
     try:
-        return C.httpx.get(f"http://localhost:{t.port}/actuator/health", timeout=2).json().get("status") == "UP"
+        return C.httpx.get(f"http://127.0.0.1:{t.port}/actuator/health", timeout=2).json().get("status") == "UP"
     except Exception:  # noqa: BLE001
         return False
 
@@ -141,7 +159,7 @@ class Ctx:
                 self.notes.append(f"Grafana annotation {event}: PENDING (GRAFANA_ADMIN_PASSWORD is unset)")
             else:
                 try:
-                    r = self.env.http.post("http://localhost:3000/api/annotations", auth=(os.environ.get("GRAFANA_ADMIN_USER", "admin"), password),
+                    r = self.env.http.post("http://127.0.0.1:3000/api/annotations", auth=(os.environ.get("GRAFANA_ADMIN_USER", "admin"), password),
                                            json={"time": int(moment.timestamp() * 1000), "tags": ["gridpulse-chaos", self.name],
                                                  "text": f"{self.name}: {event}"}, timeout=2.0)
                     self.notes.append(f"Grafana annotation {event}: {'created' if r.status_code == 200 else 'PENDING (HTTP ' + str(r.status_code) + ')'}")
@@ -160,8 +178,10 @@ class Ctx:
 
     # ---- traffic (domain simulator, Person 1 stubs underneath)
     def start_traffic(self, scenario: str) -> dict:
+        if self.args.p1_real and scenario in ("chaos", "burst"):
+            scenario = f"real-{scenario}"   # time-model-feasible scenarios for the real services (docs/progress/integration-sprint-1.md)
         out = self.out_dir / "sim"
-        self.traffic = subprocess.Popen([sys.executable, "-m", "gridpulse_sim", "run", str(ROOT / "simulator" / "scenarios" / f"{scenario}.json"), "--out", str(out), "--drain-sec", "25"],
+        self.traffic = subprocess.Popen([sys.executable, "-m", "gridpulse_sim", "run", str(ROOT / "simulator" / "scenarios" / f"{scenario}.json"), "--out", str(out), "--drain-sec", "240" if self.args.p1_real else "25"],
                                         cwd=ROOT / "simulator", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.traffic_started = NOW()
         topo = wait_for(lambda: json.loads((out / "topology.json").read_text()) if (out / "topology.json").exists() else None, 90, 0.5)
@@ -170,7 +190,8 @@ class Ctx:
         self.mark("traffic_setup_done")
         return topo
 
-    def finish_traffic(self, timeout: float = 180) -> dict:
+    def finish_traffic(self, timeout: float | None = None) -> dict:
+        timeout = timeout if timeout is not None else (420.0 if self.args.p1_real else 180.0)   # must exceed the simulator's --drain-sec (240 real / 25 stub)
         assert self.traffic
         try:
             self.traffic.wait(timeout=timeout)
@@ -178,6 +199,8 @@ class Ctx:
             self.traffic.kill()
         summ = out_summary(self.out_dir / "sim")
         self.mark("traffic_finished")
+        if not summ.get("counts"):
+            self.check("simulator summary was written (the run was not cut off)", False, f"no summary.json after {timeout:.0f} s: the traffic process was killed before it could report")
         return summ
 
     def sessions_of_run(self) -> list[dict]:
@@ -186,6 +209,31 @@ class Ctx:
 
     def charging(self) -> int:
         return sum(1 for s in self.sessions_of_run() if s["status"] == "CHARGING")
+
+
+def scenario_rates(ctx: "Ctx") -> tuple[float, float]:
+    """(speed, reading interval in SIM seconds) of the scenario the traffic runs, so expectations follow the real telemetry rate."""
+    name = "real-chaos" if ctx.args.p1_real else "chaos"
+    sc = json.loads((ROOT / "simulator" / "scenarios" / f"{name}.json").read_text(encoding="utf-8"))
+    return float(sc["speed"]), float(sc.get("telemetry", {}).get("readingIntervalSimSec", 30))
+
+
+def expected_readings(ctx: "Ctx", sessions: int, seconds: float) -> float:
+    """Readings the simulator produces for `sessions` CHARGING sessions in `seconds` of WALL time: one per reading interval of simulated time per session.
+    (The old fixed thresholds assumed the 60x scenario; at speed 4 a 20 s outage produces ~10 readings, not hundreds.)"""
+    speed, interval_sim = scenario_rates(ctx)
+    return sessions * seconds / (interval_sim / speed)
+
+
+def settle_sessions(ctx: "Ctx", timeout: float = 180) -> list:
+    """Waits (bounded) until every session of the run is terminal; returns the sessions. Replaces assertions that raced the end of the traffic."""
+    end = time.time() + timeout
+    while time.time() < end:
+        sess = ctx.sessions_of_run()
+        if sess and all(x["status"] in C.TERMINAL for x in sess):
+            return sess
+        time.sleep(3)
+    return ctx.sessions_of_run()
 
 
 def out_summary(d: Path) -> dict:
@@ -214,6 +262,15 @@ def banner(plan: list[str]) -> None:
 
 
 def kill(ctx: Ctx, t: Target) -> list[int]:
+    if RUNTIME == "compose":
+        name = container_of(t)
+        r = run(["docker", "kill", name])
+        if r.returncode != 0:
+            raise RuntimeError(f"{t.name}: docker kill {name} failed: {r.stderr.strip()[:120]}")
+        print(f"    killed container {name}")
+        wait_for(lambda: not healthy(t), 20, 0.5)
+        ctx.mark(f"{t.name}_killed")
+        return [0]
     pids = find_process(t)
     if not pids:
         raise RuntimeError(f"{t.name}: no process matching artefact AND listening on :{t.port} - refusing to guess")
@@ -225,11 +282,19 @@ def kill(ctx: Ctx, t: Target) -> list[int]:
     return list(pids)
 
 
-def restore(ctx: Ctx, t: Target, restart_cmd: str | None = None, timeout: float = 120) -> float:
+def restore(ctx: Ctx, t: Target, restart_cmd: str | None = None, timeout: float = 300) -> float:
     """Restart through the project's own start script (only missing services start). Returns seconds until health is UP again."""
     t_start = time.time()
     ctx.mark(f"{t.name}_restart_requested")
-    if t.external:
+    if RUNTIME == "compose":
+        r = run(["docker", "start", container_of(t)])
+        if r.returncode != 0:
+            raise RuntimeError(f"docker start {container_of(t)} failed: {r.stderr.strip()[:120]}")
+    elif ctx.args.p1_real:
+        # real stack: scripts/stack-up.sh starts only the services that are not running (with Eureka + gateway when Eureka answers)
+        gw = ["--gateway"] if healthy(Target("eureka", "process", 8761)) else []
+        subprocess.Popen([bash(), "scripts/stack-up.sh", "--fast", *gw], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif t.external:
         if not restart_cmd:
             raise RuntimeError(f"{t.name} is not a Person 2 service: pass --restart-cmd to restore it")
         subprocess.Popen(restart_cmd, shell=True, cwd=ROOT)
@@ -262,6 +327,7 @@ def s_station_kill(ctx: Ctx, d: float) -> None:
     topo = ctx.start_traffic("chaos")
     wait_for(lambda: ctx.charging() >= 2, 90, 1)
     claims_before = {c["sessionId"] for c in ctx.env.pages("station", "/api/v1/claims") if c["status"] in ("HELD", "CONFIRMED")}
+    n_charging = max(1, ctx.charging())
     readings_before = C.metric(ctx.env, "metering", "gridpulse_meter_readings_ingested_total")
     snapshot(ctx, "before")
     kill(ctx, t)
@@ -269,7 +335,9 @@ def s_station_kill(ctx: Ctx, d: float) -> None:
     ctx.check("blast radius: Vehicle, Metering and Incident stay healthy while Station is down", all(healthy(TARGETS[n]) for n in ("vehicle", "metering", "incident")))
     time.sleep(max(0.0, d - 6))
     ingested_during = C.metric(ctx.env, "metering", "gridpulse_meter_readings_ingested_total") - readings_before
-    ctx.check("existing sessions keep charging: Metering ingested telemetry during the Station outage", ingested_during > 20, f"+{ingested_during:g} readings")
+    want = max(1.0, 0.5 * expected_readings(ctx, n_charging, d))    # half of the production rate: tolerant of scheduling jitter, still proves telemetry kept flowing
+    ctx.check("existing sessions keep charging: Metering ingested telemetry during the Station outage", ingested_during >= want,
+              f"+{ingested_during:g} readings (>= {want:.1f} expected from {n_charging} charging sessions over {d:g} s at the scenario's reading rate)")
     t_restart = time.time()
     restore(ctx, t)
     # Heartbeats resume as soon as the service is back. Any OFFLINE status in the window after restart would be a FALSE offline.
@@ -288,8 +356,9 @@ def s_station_kill(ctx: Ctx, d: float) -> None:
     ctx.check("claims survived the crash (durable in PostgreSQL): none vanished for a session that did not end", not lost, f"{len(claims_before)} active claims before the kill, {len(lost)} lost")
     summ = ctx.finish_traffic()
     ctx.add(C.claims_exclusive(ctx.env))
-    ctx.check("sessions of the run all ended (COMPLETED/CANCELLED) - nothing stuck", all(s["status"] in C.TERMINAL for s in ctx.sessions_of_run()),
-              str({s["status"] for s in ctx.sessions_of_run()}))
+    settled = settle_sessions(ctx, 180)
+    ctx.check("sessions of the run all ended (COMPLETED/CANCELLED) - nothing stuck", all(s["status"] in C.TERMINAL for s in settled),
+              str({s["status"] for s in settled}))
     ctx.timeline["recoveryAfterRestartSec"] = str(round(time.time() - t_restart, 1))
     _ = summ
 
@@ -300,22 +369,37 @@ def s_metering_kill(ctx: Ctx, d: float) -> None:
     ctx.start_traffic("chaos")
     wait_for(lambda: ctx.charging() >= 3, 90, 1)
     completed_at_kill = sum(1 for s in ctx.sessions_of_run() if s["status"] == "COMPLETED")
+    n_charging = max(1, ctx.charging())
     kill(ctx, t)
     time.sleep(d)
     lag_down = C.kafka_group_lag("metering-service")
-    ctx.check("telemetry accumulates in Kafka while Metering is down (backpressure is visible as consumer lag)", lag_down["total"] > 20, f"lag {lag_down['total']}")
+    want_lag = max(1.0, 0.5 * expected_readings(ctx, n_charging, d))
+    ctx.check("telemetry accumulates in Kafka while Metering is down (backpressure is visible as consumer lag)", lag_down["total"] >= want_lag,
+              f"lag {lag_down['total']} (>= {want_lag:.1f} expected: {n_charging} charging sessions x {d:g} s at the scenario's reading rate)")
     completed_during = sum(1 for s in ctx.sessions_of_run() if s["status"] == "COMPLETED") - completed_at_kill
     ctx.check("no session completes while Metering is down (completion needs progress events)", completed_during == 0, f"{completed_during} completed during outage")
     restore(ctx, t)
     drained, secs, last = C.wait_group_drained("metering-service", 120)
     ctx.check("consumer resumed from committed offsets and drained the backlog", drained, f"{secs:.1f} s to lag 0 (last {last.get('total')})", drainSec=round(secs, 2))
     summ = ctx.finish_traffic()
+    settle_sessions(ctx, 180)
+    wait_group_quiet("metering-service")
+    # What the counters mean (do not equate them blindly):
+    #   telemetryReadingsSent  = readings GENERATED and handed to the Kafka producer by the simulator (not yet broker-acknowledged)
+    #   telemetrySendErrors    = producer delivery callbacks that reported failure (so: acknowledged = sent - errors)
+    #   readingCount (Metering)= readings PERSISTED for the session (duplicates are dropped, so a redelivery after the crash does not add rows)
+    # Documented guarantee: every acknowledged reading is retained by Kafka and, after Metering recovers, is either stored, dropped as a duplicate or dead-lettered.
     sent = summ["counts"].get("telemetryReadingsSent", 0)
+    send_errors = summ["counts"].get("telemetrySendErrors", 0)
     stored = 0
     for s in ctx.sessions_of_run():
         r = ctx.env.get("metering", f"/api/v1/metering/sessions/{s['sessionId']}/summary")
         stored += r.json()["readingCount"] if r.status_code == 200 else 0
-    ctx.add(C.event_accounting(sent, stored, 0, 0))
+    # post-restart counters only (they restart at 0 with the process): duplicates redelivered after the crash, invalid and unattached readings
+    dup = C.metric(ctx.env, "metering", "gridpulse_meter_readings_duplicate_total")
+    invalid = C.metric(ctx.env, "metering", "gridpulse_meter_readings_invalid_total")
+    unattached = C.metric(ctx.env, "metering", "gridpulse_meter_readings_unattached_total")
+    ctx.add(C.event_accounting(sent - send_errors, stored, dup, invalid + unattached))
     for s in [x for x in ctx.sessions_of_run() if x["status"] == "COMPLETED"][:5]:
         ctx.add(C.readings_unique_and_monotonic(ctx.env, s["sessionId"]))
         ctx.add(C.energy_not_double_counted(ctx.env, s["sessionId"]))
@@ -396,20 +480,36 @@ def s_duplicate_delivery(ctx: Ctx, d: float) -> None:
         ctx.notes.append("SKIPPED: not enough retained events; run the smoke test first")
         ctx.results.append(C.pending("duplicate delivery", "no retained events to duplicate"))
         return
-    snap = lambda: ({(c["chargerId"], c["sessionId"], c["status"]) for c in ctx.env.pages("station", "/api/v1/claims")},
-                    {(i["incidentId"], i["status"], i["severity"]) for i in ctx.env.pages("incident", "/api/v1/incidents")})
+    # ATTRIBUTION: only the entities referenced by the replayed events can be affected by the replay. Global claim/incident sets also move for
+    # unrelated, legitimate reasons (heartbeat timeouts of other stations, reconciliation, TTL sweeps), so they are not part of the assertion.
+    scope: set[str] = set()
+    for _, rec in pool:
+        try:
+            ev = json.loads(rec["value"])
+        except ValueError:
+            continue
+        for k in ("sessionId", "stationId", "chargerId", "incidentId", "subjectId", "reservationId", "vehicleId", "feederId"):
+            if isinstance(ev.get("payload", {}).get(k), str):
+                scope.add(ev["payload"][k])
+        scope.add(str(ev.get("aggregateId")))
+    in_scope = lambda e: any(str(e.get("payload", {}).get(k)) in scope for k in ("sessionId", "stationId", "chargerId", "incidentId", "subjectId")) or str(e.get("aggregateId")) in scope  # noqa: E731
+    n_inc_events = lambda: len({e["eventId"] for e in kafka_all("gridpulse.incident.events.v1") if in_scope(e)})  # noqa: E731
+    ctx.notes.append(f"duplicate-delivery attribution scope: {len(scope)} entity ids referenced by {len(pool)} replayed events")
+    snap = lambda: ({(c["chargerId"], c["sessionId"], c["status"]) for c in ctx.env.pages("station", "/api/v1/claims") if c["chargerId"] in scope or c["sessionId"] in scope},
+                    {(i["incidentId"], i["status"], i["severity"]) for i in ctx.env.pages("incident", "/api/v1/incidents") if i["incidentId"] in scope or i.get("subjectId") in scope})
     # The live system is never perfectly still (claim TTL sweeps, heartbeat timeouts, reconciliation). Wait until it IS still, so any change
     # after the duplicates can only come from the duplicates.
     def still():
-        a1 = (snap(), len({e["eventId"] for e in kafka_all("gridpulse.incident.events.v1")}))
+        a1 = (snap(), n_inc_events())
         time.sleep(6)
-        return a1 if a1 == (snap(), len({e["eventId"] for e in kafka_all("gridpulse.incident.events.v1")})) else None
+        return a1 if a1 == (snap(), n_inc_events()) else None
     quiet = wait_for(still, 90, 0)
-    ctx.check("precondition: system state is quiescent before duplicates are injected", quiet is not None, "state stable for 6 s" if quiet else "state kept changing for 90 s - results below are not attributable")
-    before, inc_events_before = quiet if quiet else (snap(), len({e["eventId"] for e in kafka_all("gridpulse.incident.events.v1")}))
+    ctx.check("precondition: the entities under test are quiescent before duplicates are injected", quiet is not None,
+              "scoped state stable for 6 s" if quiet else "scoped state kept changing for 90 s - results below are not attributable")
+    before, inc_events_before = quiet if quiet else (snap(), n_inc_events())
     snapshot(ctx, "before")
     from confluent_kafka import Producer
-    p = Producer({"bootstrap.servers": "localhost:9092"})
+    p = Producer({"bootstrap.servers": "127.0.0.1:9092"})
     n = 0
     for tp, rec in pool:
         for _ in range(3):
@@ -424,8 +524,8 @@ def s_duplicate_delivery(ctx: Ctx, d: float) -> None:
     snapshot(ctx, "after")
     diff = {"claimsAddedOrChanged": sorted(map(str, after[0] - before[0]))[:3], "claimsRemoved": sorted(map(str, before[0] - after[0]))[:3],
             "incidentsAddedOrChanged": sorted(map(str, after[1] - before[1]))[:3], "incidentsRemoved": sorted(map(str, before[1] - after[1]))[:3]}
-    ctx.check("state unchanged after redelivery: claims and incidents identical", before == after, f"{n} duplicate messages published" + ("" if before == after else f"; diff {diff}"))
-    ctx.check("no NEW incident events (new eventIds) were published as a result of the duplicates", len({e["eventId"] for e in kafka_all("gridpulse.incident.events.v1")}) == inc_events_before,
+    ctx.check("state unchanged after redelivery: claims and incidents OF THE REPLAYED ENTITIES identical", before == after, f"{n} duplicate messages published" + ("" if before == after else f"; diff {diff}"))
+    ctx.check("no NEW incident events (new eventIds) about the replayed entities were published as a result of the duplicates", n_inc_events() == inc_events_before,
               "the republished copies carry their original eventIds, so the set of distinct ids must not grow")
     for svc in ("station", "incident"):
         b, a = ctx.metrics["before"].get(svc, {}), ctx.metrics["after"].get(svc, {})
@@ -439,7 +539,7 @@ def s_duplicate_delivery(ctx: Ctx, d: float) -> None:
 def s_out_of_order(ctx: Ctx, d: float) -> None:
     """Delayed and out-of-order delivery: shuffled telemetry from two producers, and stale replayed station events."""
     from confluent_kafka import Producer
-    p = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    p = Producer({"bootstrap.servers": "127.0.0.1:9092", "enable.idempotence": True})
     sid, cid, fid = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
     ctx.notes.append(f"syntheticSession={sid} charger={cid} feeder={fid}")
     sys.path.insert(0, str(ROOT / "simulator"))
@@ -473,7 +573,7 @@ def _out_of_order_work(ctx: Ctx, p, sid: str, cid: str, fid: str) -> None:
     failures = []
     def send(batch, jitter):
         try:
-            pp = Producer({"bootstrap.servers": "localhost:9092"})
+            pp = Producer({"bootstrap.servers": "127.0.0.1:9092"})
             for r in batch:
                 pp.produce("gridpulse.telemetry.raw.v1", key=sid, value=json.dumps(r))
                 time.sleep(random.Random(r["payload"]["seq"]).random() * jitter)
@@ -513,11 +613,11 @@ def s_consumer_resume(ctx: Ctx, d: float) -> None:
     from confluent_kafka import Consumer, Producer
     from confluent_kafka.admin import AdminClient, NewTopic
     topic, group = f"gridpulse.chaos.{uuid.uuid4().hex[:8]}", f"chaos-{uuid.uuid4().hex[:8]}"
-    admin = AdminClient({"bootstrap.servers": "localhost:9092"})
+    admin = AdminClient({"bootstrap.servers": "127.0.0.1:9092"})
     for f in admin.create_topics([NewTopic(topic, 3, 1)]).values():
         f.result(15)
     n_msgs, commit_every = 3000, 100
-    p = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    p = Producer({"bootstrap.servers": "127.0.0.1:9092", "enable.idempotence": True})
     for i in range(n_msgs):
         p.produce(topic, key=str(i % 30), value=str(i))
     p.flush()
@@ -546,7 +646,7 @@ def s_consumer_resume(ctx: Ctx, d: float) -> None:
         per_part.setdefault(part, []).append(off)
     ctx.check("per-partition order preserved on first delivery", all(sorted(set(v), key=v.index) == sorted(set(v)) for v in per_part.values()), against="kafka")
     admin.delete_topics([topic])
-    run(["docker", "exec", C.KAFKA_CONTAINER, "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--delete", "--group", group])
+    run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-consumer-groups.sh", "--bootstrap-server", "kafka:19092", "--delete", "--group", group])
 
 
 def s_allocation_harness(ctx: Ctx, d: float) -> None:
@@ -563,9 +663,70 @@ def s_allocation_harness(ctx: Ctx, d: float) -> None:
         ctx.add(r)
 
 
+# ----------------------------------------------------------------------------- REAL-STACK scenarios (Person 1 services real, driven through --p1-real)
+def _drain_and_verify(ctx: Ctx, label: str) -> None:
+    """After traffic ends: every session of the run is terminal, nothing is stuck, then the full database-backed invariant suite."""
+    summ = ctx.finish_traffic(240)
+    deadline = time.time() + 150
+    while time.time() < deadline and not all(s["status"] in C.TERMINAL for s in ctx.sessions_of_run()):
+        time.sleep(3)
+    sess = ctx.sessions_of_run()
+    statuses: dict[str, int] = {}
+    for x in sess:
+        statuses[x["status"]] = statuses.get(x["status"], 0) + 1
+    ctx.check(f"{label}: every accepted session reached a terminal state (none lost or stuck)", bool(sess) and all(x["status"] in C.TERMINAL for x in sess), str(statuses), sessions=len(sess))
+    ctx.check(f"{label}: every session COMPLETED (the outage cost time, not correctness)", bool(sess) and all(x["status"] == "COMPLETED" for x in sess), str(statuses))
+    wait_group_quiet("charging-session-service")
+    for r in C.real_suite(ctx.env):
+        ctx.add(r)
+    _ = summ
+
+
+def s_real_kill(target: str, when: str):
+    """Factory: SIGKILL one REAL Person 1 service while traffic is flowing, restore it, then prove the invariants."""
+    def scenario(ctx: Ctx, d: float) -> None:
+        t = TARGETS[target]
+        ctx.start_traffic("chaos")
+        if when == "charging":
+            wait_for(lambda: ctx.charging() >= 2, 150, 1)
+        else:                                   # mid-allocation: the first session exists, more are arriving
+            wait_for(lambda: len(ctx.sessions_of_run()) >= 1, 90, 0.5)
+        ctx.mark("fault_window_open")
+        before = len(ctx.sessions_of_run())
+        kill(ctx, t)
+        t_kill = time.time()
+        kill_iso = NOW().isoformat()[:19]
+        time.sleep(min(6, d))
+        others = [n for n in ("vehicle", "station", "grid", "allocation", "session", "metering", "incident") if n != target]
+        ctx.check(f"blast radius: the other six services stay healthy while {target} is down", all(healthy(TARGETS[n]) for n in others if n in TARGETS), against="real")
+        time.sleep(max(0.0, d - 6))
+        took = restore(ctx, t)
+        # counted AFTER the restore: while Session itself is down its API cannot be queried (the gateway answers 503, nothing is accepted)
+        accepted = sum(1 for x in ctx.sessions_of_run() if x["createdAt"] >= kill_iso)
+        ctx.notes.append(f"{accepted} sessions were accepted from the kill until after the restore (before the kill: {before})")
+        ctx.timeline["outageSec"] = str(round(time.time() - t_kill, 1))
+        ctx.timeline["recoverySec"] = str(round(took, 1))
+        _drain_and_verify(ctx, target)
+    scenario.__doc__ = f"SIGKILL the REAL {target} service {'during active charging' if when == 'charging' else 'during allocation'}, restore it, verify INV-1..9 from the databases."
+    return scenario
+
+
+def s_burst_restart(ctx: Ctx, d: float) -> None:
+    """Restart the Kafka consumers of Allocation and Session (kill + restart each, one after the other) while a request burst is in flight."""
+    ctx.start_traffic("burst")
+    wait_for(lambda: len(ctx.sessions_of_run()) >= 1, 90, 0.5)
+    for name in ("allocation", "session"):
+        t = TARGETS[name]
+        kill(ctx, t)
+        time.sleep(min(4, d))
+        restore(ctx, t)
+        time.sleep(3)
+    _drain_and_verify(ctx, "burst-restart")
+
+
 def kafka_all(topic: str, raw: bool = False) -> list:
     from confluent_kafka import Consumer
-    c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": "chaos-read-" + uuid.uuid4().hex[:6], "auto.offset.reset": "earliest", "enable.auto.commit": False})
+    c = Consumer({"bootstrap.servers": "127.0.0.1:9092", "group.id": "chaos-read-" + uuid.uuid4().hex[:6], "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([topic])
     out, idle = [], time.time() + 6
     while time.time() < idle:
@@ -586,13 +747,15 @@ SCENARIOS = {
     "station-kill": (s_station_kill, 20, "process"), "metering-kill": (s_metering_kill, 20, "process"), "incident-kill": (s_incident_kill, 45, "process"),
     "kafka-pause": (s_kafka_pause, 20, "infra"), "duplicate-delivery": (s_duplicate_delivery, 10, "state-safe"), "out-of-order": (s_out_of_order, 0, "state-safe"),
     "consumer-resume": (s_consumer_resume, 0, "isolated"), "allocation-harness": (s_allocation_harness, 30, "external"),
+    "allocation-kill": (s_real_kill("allocation", "allocating"), 20, "process"), "grid-kill": (s_real_kill("grid", "allocating"), 20, "process"),
+    "session-kill": (s_real_kill("session", "charging"), 20, "process"), "burst-restart": (s_burst_restart, 8, "process"),
 }
 
 
 # ----------------------------------------------------------------------------- child process: isolated consumer used by consumer-resume
 def child_consume(topic: str, group: str, out: str, commit_every: int, pause_after: int = 0) -> None:
     from confluent_kafka import Consumer
-    c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": group, "auto.offset.reset": "earliest", "enable.auto.commit": False})
+    c = Consumer({"bootstrap.servers": "127.0.0.1:9092", "group.id": group, "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([topic])
     n = 0
     with open(out, "a", buffering=1) as f:
@@ -647,7 +810,7 @@ def cleanup_synthetic(result_path: str, confirm: bool, dry_run: bool) -> int:
     now = ISO(NOW())
     event.update(eventId=str(uuid.uuid4()), aggregateId=sid, occurredAt=now)
     event["payload"].update(sessionId=sid, chargerId=charger, previousStatus="CHARGING", cancelledAt=now)
-    producer = Producer({"bootstrap.servers": "localhost:9092", "enable.idempotence": True})
+    producer = Producer({"bootstrap.servers": "127.0.0.1:9092", "enable.idempotence": True})
     producer.produce("gridpulse.session.events.v1", key=sid, value=json.dumps(event))
     if producer.flush(30):
         raise RuntimeError("synthetic cancellation was not delivered")
@@ -682,7 +845,7 @@ def cleanup_failed_synthetic(result_path: str, session_id: str, charger_id: str,
     # UUIDs above are canonicalized before inclusion. This query is read-only and restricted to the isolated Metering DB.
     sql = ("SELECT status,energy_requested_kwh,updated_at FROM session_meter_state "
            f"WHERE session_id='{sid}' AND charger_id='{cid}'")
-    db = run(["docker", "exec", "gridpulse-postgres-1", "psql", "-U", "postgres", "-d", "metering_db", "-A", "-t", "-F", "|", "-c", sql])
+    db = run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", "metering_db", "-A", "-t", "-F", "|", "-c", sql])
     fields = db.stdout.strip().split("|")
     start = datetime.fromisoformat(evidence["startedAt"].replace("Z", "+00:00"))
     end = datetime.fromisoformat(evidence["finishedAt"].replace("Z", "+00:00"))
@@ -752,7 +915,11 @@ def main() -> int:
             "duplicate-delivery": ["re-publish retained events (same eventIds) x3 to the SAME topics (non-destructive, idempotency test)"],
             "out-of-order": ["publish shuffled telemetry for a NEW random session + stale station events for a NEW random station"],
             "consumer-resume": ["create an ISOLATED topic gridpulse.chaos.<id> and group chaos-<id>, crash and restart a child consumer, delete both"],
-            "allocation-harness": ["(Person 1's service) hard-kill the process owning :8084, restore with --restart-cmd"]}[a.scenario]
+            "allocation-harness": ["(Person 1's service) hard-kill the process owning :8084, restore with --restart-cmd"],
+            "allocation-kill": ["hard-kill the process owning :8084 (allocation-service jar) during allocation, restore via scripts/stack-up.sh", "needs --p1-real"],
+            "grid-kill": ["hard-kill the process owning :8083 (grid-capacity-service jar) during reservations, restore via scripts/stack-up.sh", "needs --p1-real"],
+            "session-kill": ["hard-kill the process owning :8085 (charging-session-service jar) during active sessions, restore via scripts/stack-up.sh", "needs --p1-real"],
+            "burst-restart": ["kill+restart Allocation, then Session (their Kafka consumers) during a request burst", "needs --p1-real"]}[a.scenario]
     banner(plan)
     if a.dry_run:
         return 0
@@ -761,6 +928,9 @@ def main() -> int:
         return 3
     if kind == "infra" and not a.allow_infra:
         print("\nREFUSING: container-level fault needs --allow-infra as well.", file=sys.stderr)
+        return 3
+    if a.scenario in ("allocation-kill", "grid-kill", "session-kill", "burst-restart") and not a.p1_real:
+        print("\nREFUSING: this scenario targets the REAL Person 1 services; pass --p1-real.", file=sys.stderr)
         return 3
     ctx = Ctx(a.scenario, a)
     print(f"\nRUN {a.scenario} (p1={'real' if a.p1_real else 'STUB'}) -> {ctx.out_dir}")
@@ -777,8 +947,8 @@ def main() -> int:
         # Safety net: whatever happened, make sure everything we may have broken is back.
         if kind == "infra":
             run(["docker", "unpause", TARGETS["kafka"].container])
-        if kind == "process" and not a.scenario.startswith("allocation"):
-            for tn in ("station", "metering", "incident", "vehicle"):
+        if kind == "process" and not a.scenario.startswith("allocation-h"):
+            for tn in (("station", "metering", "incident", "vehicle") + (("grid", "allocation", "session") if a.p1_real else ())):
                 if not healthy(TARGETS[tn]):
                     restore(ctx, TARGETS[tn])
     ctx.mark("end")

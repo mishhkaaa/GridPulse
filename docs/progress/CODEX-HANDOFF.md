@@ -1,5 +1,8 @@
 # HANDOFF TO CODEX - Person 2 implementation, continue from this exact point
 
+> **HISTORICAL SNAPSHOT - superseded.** The current state of the whole project is in [docs/final/PROJECT-COMPLETION-REPORT.md](../final/PROJECT-COMPLETION-REPORT.md) and [final-completion-status.md](final-completion-status.md). This file is kept as a record of how the project looked on the date it describes; statements below about missing services, stubs, unavailable Boot 4.0.9 or unwritten components are **no longer true**.
+
+
 _Written 2026-11-14 by Claude Code, mid-task, at the user's request. Read this whole file first. It is deliberately long: you have none of the conversation that produced the repository._
 
 You are continuing as **Person 2** (Simulation, Events and Resilience) of the two-person GridPulse student team. The user is Person 2. **Person 1's work (Grid Capacity, Allocation, Charging Session) is being built by someone else in parallel and does not exist in this repository yet** - everything of theirs is replaced by contract-compliant stubs.

@@ -2,8 +2,12 @@
 """Run a scenario and record soak observations; a short run is not a soak verdict."""
 from __future__ import annotations
 
+import sys as _sys2, pathlib as _pl2
+_sys2.path.insert(0, str(next(p for p in _pl2.Path(__file__).resolve().parents if (p / "tests" / "common" / "runtime.py").exists()) / "tests" / "common"))
+from runtime import exec_prefix  # noqa: E402  (docker exec or kubectl exec, GRIDPULSE_RUNTIME)
 import argparse
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -13,6 +17,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
+
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
 
 from analysis import analyze
 
@@ -35,7 +43,7 @@ PROM_QUERIES = {
     "cumulativeHttpP95Millis": "gridpulse_sim_http_latency_p95_ms",
     "activeSessions": "gridpulse_sim_active_sessions",
 }
-CONTAINERS = ("gridpulse-postgres-1", "gridpulse-redis-1", "gridpulse-kafka-1")
+CONTAINERS = (os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-postgres-1", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-redis-1", os.environ.get("GRIDPULSE_PROJECT", "gridpulse") + "-kafka-1")
 DATABASES = ("vehicle_db", "station_db", "metering_db", "incident_db")
 GROUPS = ("station-service", "metering-service", "incident-recovery-service")
 
@@ -86,7 +94,7 @@ def database_sizes() -> dict:
     result = {}
     for db in DATABASES:
         try:
-            p = subprocess.run(["docker", "exec", "gridpulse-postgres-1", "psql", "-U", "postgres", "-d", db,
+            p = subprocess.run([*exec_prefix("postgres"), "psql", "-U", "postgres", "-d", db,
                                 "-A", "-t", "-F", "|", "-c", sql], capture_output=True, text=True, timeout=30)
             if p.returncode:
                 result[db] = {"status": "PENDING", "error": p.stderr.strip()}
@@ -123,7 +131,7 @@ def kafka_group_lags() -> dict:
     result = {}
     for group in GROUPS:
         try:
-            p = subprocess.run(["docker", "exec", "gridpulse-kafka-1", "/opt/kafka/bin/kafka-consumer-groups.sh",
+            p = subprocess.run([*exec_prefix("kafka"), "/opt/kafka/bin/kafka-consumer-groups.sh",
                                 "--bootstrap-server", "kafka:19092", "--describe", "--group", group],
                                capture_output=True, text=True, timeout=30)
             if p.returncode:
@@ -140,7 +148,7 @@ def kafka_group_lags() -> dict:
     return result
 
 
-def sample(client: httpx.Client, prom: str, elapsed: float, session_url: str = "http://localhost:8085") -> dict:
+def sample(client: httpx.Client, prom: str, elapsed: float, session_url: str = "http://127.0.0.1:8085") -> dict:
     values, errors = {}, {}
     for name, query in PROM_QUERIES.items():
         observed, error = prometheus_values(client, prom, query)
@@ -199,9 +207,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, help="new output directory; default under tests/performance/results/raw")
     p.add_argument("--sample-sec", type=float, default=900)
     p.add_argument("--check-sec", type=float, default=3600)
-    p.add_argument("--prometheus", default="http://localhost:9090")
-    p.add_argument("--incident", default="http://localhost:8087")
-    p.add_argument("--session-url", default="http://localhost:8085", help="owner API used only to count sessions")
+    p.add_argument("--prometheus", default="http://127.0.0.1:9090")
+    p.add_argument("--incident", default="http://127.0.0.1:8087")
+    p.add_argument("--session-url", default="http://127.0.0.1:8085", help="owner API used only to count sessions")
     p.add_argument("--metrics-port", type=int, default=9108)
     p.add_argument("--duration-hours", type=float, help="derive a scenario duration in wall-clock hours; preserve its speed and seed")
     p.add_argument("--real-p1", action="store_true", help="label cross-service checks real only when real owner services are running")
@@ -231,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     samples, checks = [], []
     started = time.monotonic()
     exit_code = None
-    with (out / "simulator.log").open("w", encoding="utf-8") as log, httpx.Client(timeout=10) as client:
+    with (out / "simulator.log").open("w", encoding="utf-8") as log, httpx.Client(auth=GatewayAuth(), timeout=10) as client:
         proc = subprocess.Popen(command, cwd=ROOT / "simulator", stdout=log, stderr=subprocess.STDOUT)
         try:
             next_sample = next_check = started

@@ -1,0 +1,32 @@
+server:
+  port: ${EUREKA_PORT:8761}
+
+spring:
+  application:
+    name: discovery-server
+
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    register-with-eureka: false   # single node: it does not register with itself
+    fetch-registry: false
+  server:
+    # Dev/local: a crashed service must disappear from the registry quickly (chaos/recovery experiments), so self-preservation is off
+    # and expiry is sweeped every 5 s. Not suitable for a multi-node production registry.
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      service: ${spring.application.name}

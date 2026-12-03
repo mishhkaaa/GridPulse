@@ -128,11 +128,24 @@ public class ChargingSession {
                 pausedAt = null;
             }
             case PAUSED    -> { if (pausedAt == null) pausedAt = Instant.now(); }
-            case WAITING   -> { attempt++; pausedAt = null; reservationId = null; chargerId = null; feederId = null; allocatedPowerKw = null; }
+            case WAITING   -> {
+                // The attempt number identifies ONE allocation round (docs/architecture/05 section 3.2). It rises only when a HELD allocation is lost
+                // (RESERVED/CHARGING/PAUSED -> WAITING) and a new round is requested. A retryable rejection (REQUESTED/WAITING -> WAITING) is the SAME
+                // round: Allocation keeps working on it, so bumping here made Session discard every later allocation.created/rejected as "stale".
+                if (from == SessionStatus.RESERVED || from == SessionStatus.CHARGING || from == SessionStatus.PAUSED) attempt++;
+                pausedAt = null; reservationId = null; chargerId = null; feederId = null; allocatedPowerKw = null;
+            }
             case COMPLETED, FAILED, CANCELLED -> endedAt = Instant.now();
         }
 
         return new SessionTransition(sessionId, from, to, trigger.name(), reason, causationId, updatedAt);
+    }
+
+    /** Apply allocation result including the station (contract: allocation.created carries stationId; charging.started requires it). */
+    public void applyAllocation(UUID stationId, UUID chargerId, UUID feederId, UUID reservationId,
+                                 BigDecimal allocatedKw, BigDecimal energyKwh) {
+        if (stationId != null) this.stationId = stationId;
+        applyAllocation(chargerId, feederId, reservationId, allocatedKw, energyKwh);
     }
 
     /** Apply allocation result when moving to RESERVED. */

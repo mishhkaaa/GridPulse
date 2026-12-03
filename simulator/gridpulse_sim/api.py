@@ -9,6 +9,8 @@ from typing import Any
 
 import httpx
 
+from .gwauth import GatewayAuth
+
 
 @dataclass
 class Metrics:
@@ -51,11 +53,11 @@ class Result:
 
 
 class Api:
-    def __init__(self, urls: dict[str, str], metrics: Metrics | None = None, timeout_s: float = 5.0, client: httpx.Client | None = None):
+    def __init__(self, urls: dict[str, str], metrics: Metrics | None = None, timeout_s: float = 30.0, client: httpx.Client | None = None):
         """urls: service name (vehicle|station|grid|session) -> base URL."""
         self.urls = urls
         self.metrics = metrics or Metrics()
-        self.http = client or httpx.Client(timeout=timeout_s, limits=httpx.Limits(max_connections=64, max_keepalive_connections=32))
+        self.http = client or httpx.Client(auth=GatewayAuth(), timeout=timeout_s, limits=httpx.Limits(max_connections=64, max_keepalive_connections=32))
 
     def _call(self, method: str, service: str, path: str, *, json: Any = None, idem: bool = False, correlation: str | None = None) -> Result:
         headers = {"X-Correlation-Id": correlation or str(uuid.uuid4())}

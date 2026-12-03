@@ -1,0 +1,225 @@
+{
+  "startedAt": "2026-11-18T07:06:08.719Z",
+  "finishedAt": "2026-11-18T07:08:21.031Z",
+  "environment": "REAL seven services, no stubs",
+  "scenario": "simulator/scenarios/real-flow.json",
+  "passed": false,
+  "ids": {
+    "planSha256": "4a8d33e9bf3d6d7bbd57b2def5f4bb734255c640eb40936ae4df00be34082c35",
+    "feeder": "dec1539c-41d9-48b9-a34d-cfb8b5fd15c4",
+    "station": "a297697b-63b8-48b0-92ff-dee76bc237e0",
+    "chargers": [
+      "ed09d51d-41ae-4296-8383-9e51ccb18c62",
+      "f75ea33a-c394-413b-aa1a-cb111bf55e11"
+    ],
+    "vehicles": [
+      "c71d7dda-226f-4fff-935e-8790c9ff6bb5",
+      "38347be8-5212-4eab-aa69-a0d6a30dded4"
+    ],
+    "sessions": [
+      "31c76bef-dc23-48af-96f3-3d7ff98b195a",
+      "b14bf688-be79-40c2-a5b1-3cd09acf1f96",
+      "7f276006-a43f-4314-8039-62602d794359",
+      "abb90a37-f08d-4008-99a7-949a5197a052"
+    ]
+  },
+  "sessionsByStatus": {
+    "CANCELLED": 2,
+    "FAILED": 2
+  },
+  "eventsPerType": {
+    "vehicle.registered": 2,
+    "station.registered": 1,
+    "allocation.rejected": 108,
+    "charging.requested": 4,
+    "charging.cancelled": 2,
+    "charging.failed": 2,
+    "incident.created": 1
+  },
+  "schemaViolations": {
+    "charging.cancelled [Charging Session Service]": [
+      "payload: 'cancelledAt' is a required property",
+      "payload: 'previousStatus' is a required property",
+      "payload: Additional properties are not allowed ('deliveredEnergyKwh', 'endedAt' were unexpected)"
+    ],
+    "charging.failed [Charging Session Service]": [
+      "payload/reason: 'DEADLINE_INFEASIBLE' is not one of ['ALLOCATION_ATTEMPTS_EXHAUSTED', 'DEADLINE_PASSED', 'PAUSE_TIMEOUT', 'STA",
+      "payload: 'failedAt' is a required property",
+      "payload: 'previousStatus' is a required property",
+      "payload: Additional properties are not allowed ('deliveredEnergyKwh', 'endedAt' were unexpected)"
+    ]
+  },
+  "dlqEndOffsets": {
+    "gridpulse.vehicle.events.v1.dlq": 0,
+    "gridpulse.station.events.v1.dlq": 0,
+    "gridpulse.grid.events.v1.dlq": 0,
+    "gridpulse.allocation.events.v1.dlq": 0,
+    "gridpulse.session.events.v1.dlq": 0,
+    "gridpulse.incident.events.v1.dlq": 0,
+    "gridpulse.telemetry.raw.v1.dlq": 0,
+    "gridpulse.metering.progress.v1.dlq": 0
+  },
+  "simulator": {
+    "runId": "cca4f7e6-dafe-41f0-8c50-a6266ec2d432",
+    "scenarioName": "real-stack-flow",
+    "scenarioSha256": "44fb0250daac0c5b7606e46c8b77fd28ba371529ab78598894d6e180c56eabd9",
+    "actionPlanSha256": "4a8d33e9bf3d6d7bbd57b2def5f4bb734255c640eb40936ae4df00be34082c35",
+    "seed": 20261118,
+    "speed": 60,
+    "wallStartedAt": "2026-11-18T07:06:18.237Z",
+    "wallFinishedAt": "2026-11-18T07:07:34.138Z",
+    "simDurationSec": 2400.0,
+    "counts": {
+      "vehiclesRegistered": 2,
+      "stationsRegistered": 1,
+      "feedersCreated": 1,
+      "sessionsRequested": 4,
+      "sessionsCancelled": 2,
+      "faultsInjected": 0,
+      "telemetryReadingsSent": 0,
+      "telemetrySendErrors": 0
+    },
+    "http": {
+      "requests": 117,
+      "errors": 0,
+      "statusCounts": {
+        "201": 8,
+        "200": 73,
+        "204": 36
+      },
+      "latencyMs": {
+        "p50": 22.354,
+        "p95": 169.64,
+        "p99": 697.316
+      }
+    }
+  },
+  "checks": [
+    {
+      "step": "0",
+      "check": "vehicle UP",
+      "status": "PASS",
+      "detail": "http://localhost:8081"
+    },
+    {
+      "step": "0",
+      "check": "station UP",
+      "status": "PASS",
+      "detail": "http://localhost:8082"
+    },
+    {
+      "step": "0",
+      "check": "grid UP",
+      "status": "PASS",
+      "detail": "http://localhost:8083"
+    },
+    {
+      "step": "0",
+      "check": "allocation UP",
+      "status": "PASS",
+      "detail": "http://localhost:8084"
+    },
+    {
+      "step": "0",
+      "check": "session UP",
+      "status": "PASS",
+      "detail": "http://localhost:8085"
+    },
+    {
+      "step": "0",
+      "check": "metering UP",
+      "status": "PASS",
+      "detail": "http://localhost:8086"
+    },
+    {
+      "step": "0",
+      "check": "incident UP",
+      "status": "PASS",
+      "detail": "http://localhost:8087"
+    },
+    {
+      "step": "0",
+      "check": "ports 8083/8085 are the real Spring services (not tests/stubs/p1_stubs.py)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "sim",
+      "check": "simulator finished",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "sim",
+      "check": "simulator HTTP: no 5xx / transport errors",
+      "status": "PASS",
+      "detail": "{'201': 8, '200': 73, '204': 36}"
+    },
+    {
+      "step": "1",
+      "check": "vehicle registered in Vehicle Service",
+      "status": "PASS",
+      "detail": "vehicleId=c71d7dda-226f-4fff-935e-8790c9ff6bb5 v0"
+    },
+    {
+      "step": "2",
+      "check": "station + 2 chargers registered",
+      "status": "PASS",
+      "detail": "stationId=a297697b-63b8-48b0-92ff-dee76bc237e0 chargers=['ed09d51d', 'f75ea33a']"
+    },
+    {
+      "step": "3",
+      "check": "feeder capacity configured (50 kW)",
+      "status": "PASS",
+      "detail": "feederId=dec1539c-41d9-48b9-a34d-cfb8b5fd15c4 capacity=50.0"
+    },
+    {
+      "step": "4",
+      "check": "charging requests accepted (HTTP 202)",
+      "status": "FAIL",
+      "detail": "4 requests, statuses [201]"
+    },
+    {
+      "step": "10",
+      "check": "at least one session COMPLETED (decided by Metering progress -> Session)",
+      "status": "FAIL",
+      "detail": "{'CANCELLED': 2, 'FAILED': 2}"
+    },
+    {
+      "step": "11",
+      "check": "feeder audit consistent (INV-1: stored counter == recomputed sum <= capacity)",
+      "status": "PASS",
+      "detail": "{'feederId': 'dec1539c-41d9-48b9-a34d-cfb8b5fd15c4', 'capacityKw': 50.0, 'storedCommittedKw': 0.0, 'recomputedCommittedKw': 0, 'consistent': True}"
+    },
+    {
+      "step": "11",
+      "check": "committed power is 0 after all sessions ended (capacity released)",
+      "status": "PASS",
+      "detail": "committed=0 kW"
+    },
+    {
+      "step": "12",
+      "check": "all 120 events of the run conform to the approved JSON Schemas",
+      "status": "FAIL",
+      "detail": "14 violations in ['charging.cancelled [Charging Session Service]', 'charging.failed [Charging Session Service]']"
+    },
+    {
+      "step": "12",
+      "check": "event IDs unique across the run (no accidental duplicate publication)",
+      "status": "PASS",
+      "detail": "0 repeated ids"
+    },
+    {
+      "step": "12",
+      "check": "every event carries a correlationId (UUID)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "outbox",
+      "check": "no unpublished outbox rows left in any of the 7 databases",
+      "status": "PASS",
+      "detail": "{'vehicle_db': '0', 'station_db': '0', 'grid_db': '0', 'allocation_db': '0', 'session_db': '0', 'metering_db': '0', 'incident_db': '0'}"
+    }
+  ]
+}

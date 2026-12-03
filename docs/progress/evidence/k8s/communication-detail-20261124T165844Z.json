@@ -1,0 +1,7 @@
+{
+ "sessionId": "4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80",
+ "kafkaRecord": "traceparent:00-7834b94ad48579692eb10c4f15c04ceb-2033da214f44c950-01,x-correlation-id:4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80,x-event-id:589497a5-451c-4905-8d27-3b64355fb3b4,x-event-type:charging.started\t4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80\t{\"eventId\": \"589497a5-451c-4905-8d27-3b64355fb3b4\", \"payload\": {\"feederId\": \"97664d6f-e400-4943-a8fa-9e4e657c2df3\", \"chargerId\": \"3b3efc36-656c-428e-9d48-617f83ff1a09\", \"sessionId\": \"4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80\", \"startedAt\": \"2026-11-24T16:58:13.476189422Z\", \"stationId\": \"8d1948a4-b7e8-44e2-ae20-fb6a5fe84216\", \"vehicleId\": \"bbd66565-c3e7-487a-bab4-4a8fc4deb16c\", \"reservationId\": \"c884a859-6760-4730-998e-e14cdfe2c180\", \"allocatedPowerKw\": 1.4, \"energyRequestedKwh\": 1.2}, \"producer\": \"Charging Session Service\", \"eventType\": \"charging.started\", \"occurredAt\": \"2026-11-24T16:58:13.478Z\", \"aggregateId\": \"4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80\", \"causationId\": \"1b0b12b6-5d5b-4be7-83b3-e2a7f05986c7\", \"aggregateType\": \"Session\", \"correlationId\": \"4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80\", \"schemaVersion\": 1}",
+ "gridReservation": "c884a859-6760-4730-998e-e14cdfe2c180|CONFIRMED|1.400kW",
+ "allocation": "99dd8a26-94bf-3a7a-99c6-155979ce76db|CREATED|reservation=c884a859-6760-4730-998e-e14cdfe2c180",
+ "outbox": "charging.started|gridpulse.session.events.v1|true|key=4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80"
+}

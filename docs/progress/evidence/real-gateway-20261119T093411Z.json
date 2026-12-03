@@ -1,0 +1,153 @@
+{
+  "passed": false,
+  "startedAt": "2026-11-19T09:33:40.941241+00:00",
+  "withOutage": false,
+  "eureka": {
+    "GRID-CAPACITY-SERVICE": [
+      "UP"
+    ],
+    "API-GATEWAY": [
+      "UP"
+    ],
+    "CHARGING-SESSION-SERVICE": [
+      "UP"
+    ],
+    "METERING-SERVICE": [
+      "UP"
+    ],
+    "INCIDENT-RECOVERY-SERVICE": [
+      "UP"
+    ],
+    "VEHICLE-SERVICE": [
+      "UP"
+    ],
+    "STATION-SERVICE": [
+      "UP"
+    ],
+    "ALLOCATION-SERVICE": [
+      "UP"
+    ]
+  },
+  "checks": [
+    {
+      "check": "VEHICLE-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "STATION-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "GRID-CAPACITY-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "ALLOCATION-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "CHARGING-SESSION-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "METERING-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "INCIDENT-RECOVERY-SERVICE registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "API-GATEWAY registered and UP in Eureka",
+      "status": "PASS",
+      "detail": "['UP']"
+    },
+    {
+      "check": "GET /api/v1/vehicles via gateway == direct :8081",
+      "status": "FAIL",
+      "detail": "gw=502 direct=200"
+    },
+    {
+      "check": "GET /api/v1/stations via gateway == direct :8082",
+      "status": "FAIL",
+      "detail": "gw=502 direct=200"
+    },
+    {
+      "check": "GET /api/v1/feeders via gateway == direct :8083",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/allocations via gateway == direct :8084",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/sessions via gateway == direct :8085",
+      "status": "PASS",
+      "detail": "gw=200 direct=200"
+    },
+    {
+      "check": "GET /api/v1/metering/readings via gateway == direct :8086",
+      "status": "FAIL",
+      "detail": "gw=502 direct=400"
+    },
+    {
+      "check": "GET /api/v1/incidents via gateway == direct :8087",
+      "status": "FAIL",
+      "detail": "gw=502 direct=200"
+    },
+    {
+      "check": "a correlation id is generated when the client sends none",
+      "status": "PASS",
+      "detail": "01b57d8e-07de-435b-9b72-865d0aa49cd8"
+    },
+    {
+      "check": "a client-supplied UUID correlation id is kept",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "Redis rate limiter is active (X-RateLimit-Remaining header present)",
+      "status": "PASS",
+      "detail": "{'x-ratelimit-remaining': '399', 'x-ratelimit-requested-tokens': '1', 'x-ratelimit-burst-capacity': '400', 'x-ratelimit-replenish-rate': '200'}"
+    },
+    {
+      "check": "operator endpoint /api/v1/dlq is closed without a token (403 problem+json)",
+      "status": "PASS",
+      "detail": "403 {\"type\":\"urn:gridpulse:error:forbidden\",\"title\":\"Operator endpoint\",\"status\":403,\"code\":\"FORBIDDEN\","
+    },
+    {
+      "check": "/actuator/env is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "/actuator/prometheus is not routed (404 problem+json)",
+      "status": "FAIL",
+      "detail": "200"
+    },
+    {
+      "check": "/internal/x is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "/api/v1/nonexistent is not routed (404 problem+json)",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "check": "gateway's own health endpoint is reachable on the gateway port",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

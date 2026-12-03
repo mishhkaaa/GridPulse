@@ -1,0 +1,63 @@
+{
+  "name": "real-burst",
+  "description": "Burst on the REAL stack: 6 vehicles within ~15 s wall for 4 chargers (two must queue), speed 4.",
+  "seed": 20261118,
+  "speed": 4,
+  "durationSimSec": 60,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "kafkaBootstrap": "127.0.0.1:9092",
+    "vehicleUrl": "http://127.0.0.1:8080",
+    "stationUrl": "http://127.0.0.1:8080",
+    "gridUrl": "http://127.0.0.1:8080",
+    "sessionUrl": "http://127.0.0.1:8080"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Real Flow Feeder",
+        "capacityKw": 50
+      }
+    ],
+    "stationsPerFeeder": 2,
+    "chargersPerStation": 2,
+    "chargerMaxPowerKw": [
+      22,
+      11
+    ]
+  },
+  "fleet": {
+    "vehicles": 6,
+    "batteryCapacityKwh": {
+      "kind": "fixed",
+      "value": 60
+    },
+    "initialSocPercent": {
+      "kind": "fixed",
+      "value": 78
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "fixed",
+      "value": 11
+    }
+  },
+  "arrivals": {
+    "profile": "constant",
+    "meanPerSimHour": 60,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3000,
+      "max": 3300
+    }
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 2
+  },
+  "faults": {}
+}

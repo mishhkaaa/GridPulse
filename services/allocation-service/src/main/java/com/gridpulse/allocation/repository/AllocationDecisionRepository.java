@@ -18,4 +18,12 @@ public interface AllocationDecisionRepository extends JpaRepository<AllocationDe
     Optional<AllocationDecision> findBySessionIdAndAttempt(UUID sessionId, int attempt);
 
     List<AllocationDecision> findBySessionIdOrderByAttemptDesc(UUID sessionId);
+
+    /** Chargers this service has allocated to a session whose request is still ALLOCATED (not yet DONE/ABORTED): known to be taken, no need to ask Station. */
+    @org.springframework.data.jpa.repository.Query(nativeQuery = true, value = """
+            SELECT d.charger_id FROM allocation_decisions d
+            JOIN allocation_requests r ON r.session_id = d.session_id AND r.attempt = d.attempt
+            WHERE d.outcome = 'CREATED' AND r.state = 'ALLOCATED' AND d.charger_id IS NOT NULL
+            """)
+    List<UUID> findChargersHeldByActiveAllocations();
 }

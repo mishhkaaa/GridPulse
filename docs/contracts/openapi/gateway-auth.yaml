@@ -1,0 +1,64 @@
+openapi: 3.1.0
+info:
+  title: GridPulse API gateway - authentication
+  version: 1.0.0
+  description: |
+    Authentication at the gateway (ADR-0020). Every other path under /api/v1 requires `Authorization: Bearer <accessToken>` (BearerAuth in common.yaml):
+    401 UNAUTHENTICATED without a valid token, 403 FORBIDDEN when the role is insufficient (ADMIN-only operational endpoints).
+    The token is an HS256 JWT with claims iss=gridpulse-gateway, aud=gridpulse-api, sub, roles (OPERATOR | ADMIN), iat, exp, jti; default lifetime 30 minutes.
+    The gateway removes the Authorization header and any client-supplied X-User*/X-Auth*/X-Roles/X-Admin-Token headers before proxying.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Exchange credentials for a bearer token (public)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, maxLength: 100 }
+                password: { type: string, maxLength: 200 }
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, tokenType, expiresInSec, username, roles]
+                properties:
+                  accessToken: { type: string }
+                  tokenType: { type: string, enum: [Bearer] }
+                  expiresInSec: { type: integer, example: 1800 }
+                  username: { type: string }
+                  roles: { type: array, items: { type: string, enum: [OPERATOR, ADMIN] } }
+        "400":
+          description: Missing username or password (VALIDATION_FAILED).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "401":
+          description: Unknown user or wrong password (INVALID_CREDENTIALS); the answer is identical for both.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+  /api/v1/auth/verify:
+    get:
+      operationId: verify
+      summary: 204 if the bearer token is valid (used by the frontend proxy)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Token valid }
+        "401": { $ref: "common.yaml#/components/responses/Unauthorized" }
+  /api/v1/auth/verify-admin:
+    get:
+      operationId: verifyAdmin
+      summary: 204 if the bearer token is valid and carries the ADMIN role (used by the frontend proxy for /sim)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: "Token valid and ADMIN" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthorized" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }

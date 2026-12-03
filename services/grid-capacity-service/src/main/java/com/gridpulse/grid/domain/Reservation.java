@@ -88,11 +88,19 @@ public class Reservation {
         return expiresAt.isBefore(now) || expiresAt.equals(now);
     }
 
+    /**
+     * Sentinel stored in expires_at (NOT NULL) for CONFIRMED reservations, which have no TTL. NOT Instant.MAX: java.sql.Timestamp.from(Instant.MAX)
+     * overflows, so persisting it made every confirm fail (found by TC-G-05/06 on the first real run). Year 9999 is representable by JDBC and PostgreSQL.
+     */
+    public static final Instant NO_EXPIRY = Instant.parse("9999-12-31T23:59:59Z");
+
+    public boolean hasExpiry() { return !NO_EXPIRY.equals(expiresAt); }
+
     public void confirm(Instant now) {
         if (status == Status.CONFIRMED) return; // idempotent
         this.status = Status.CONFIRMED;
         this.confirmedAt = now;
-        this.expiresAt = Instant.MAX; // CONFIRMED has no TTL
+        this.expiresAt = NO_EXPIRY; // CONFIRMED has no TTL
     }
 
     public void release(ReleaseReason reason, Instant now) {

@@ -131,6 +131,26 @@ class SessionStateMachineTest {
     }
 
     @Test
+    void retryable_rejection_keeps_the_same_allocation_round() {
+        // Regression (found in the first real run): REQUESTED -> WAITING used to bump attempt, after which every allocation event of round 1 was dropped as stale.
+        var session = sessionIn(REQUESTED);
+        session.transition(WAITING, ALLOCATION_REJECTED_RETRYABLE, "NO_CHARGER_AVAILABLE", null);
+        assertThat(session.getAttempt()).isEqualTo(1);
+        session.transition(WAITING, ALLOCATION_REJECTED_RETRYABLE, "STATION_UNAVAILABLE", null);   // repeated retryable rejections
+        assertThat(session.getAttempt()).isEqualTo(1);
+    }
+
+    @Test
+    void losing_a_held_allocation_starts_a_new_round() {
+        for (var from : java.util.List.of(RESERVED, CHARGING, PAUSED)) {
+            var session = sessionIn(from);
+            var trigger = from == RESERVED ? CONFIRM_EXPIRED : from == CHARGING ? RESERVATION_RELEASED_REVOKED : PAUSE_GRACE_ELAPSED;
+            session.transition(WAITING, trigger, null, null);
+            assertThat(session.getAttempt()).as("from " + from).isEqualTo(2);
+        }
+    }
+
+    @Test
     void terminal_transition_sets_ended_at() {
         var session = sessionIn(CHARGING);
         session.transition(COMPLETED, TARGET_REACHED, null, null);

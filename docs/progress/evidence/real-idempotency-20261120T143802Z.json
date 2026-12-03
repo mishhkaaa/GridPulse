@@ -1,0 +1,204 @@
+{
+  "passed": false,
+  "basedOn": "real-flow-20261119T095615Z.json",
+  "duplicatesPublished": 0,
+  "eventTypes": {},
+  "before": {
+    "sessions": {
+      "525c243f": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.218,
+        "transitions": 4,
+        "reservations": [
+          [
+            "00bc1725",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.644
+          ]
+        ],
+        "allocations": [
+          [
+            "09b9bcaf",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.2181,
+          22,
+          22
+        ]
+      },
+      "292095c1": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.217,
+        "transitions": 4,
+        "reservations": [
+          [
+            "9fd42b2f",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.638
+          ]
+        ],
+        "allocations": [
+          [
+            "c45e569d",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.217,
+          22,
+          22
+        ]
+      }
+    },
+    "outbox": {
+      "vehicle_db": "4317",
+      "station_db": "1575",
+      "grid_db": "284",
+      "allocation_db": "5871",
+      "session_db": "8062",
+      "metering_db": "1121",
+      "incident_db": "1580"
+    },
+    "processed": {
+      "grid_db": "3551",
+      "allocation_db": "13615",
+      "session_db": "8304",
+      "station_db": "9674",
+      "incident_db": "11246",
+      "metering_db": "8094"
+    },
+    "feeder": {
+      "capacityKw": 50.0,
+      "committedKw": 0.0,
+      "version": 4
+    },
+    "incidents": 859
+  },
+  "after": {
+    "sessions": {
+      "525c243f": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.218,
+        "transitions": 4,
+        "reservations": [
+          [
+            "00bc1725",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.644
+          ]
+        ],
+        "allocations": [
+          [
+            "09b9bcaf",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.2181,
+          22,
+          22
+        ]
+      },
+      "292095c1": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.217,
+        "transitions": 4,
+        "reservations": [
+          [
+            "9fd42b2f",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.638
+          ]
+        ],
+        "allocations": [
+          [
+            "c45e569d",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.217,
+          22,
+          22
+        ]
+      }
+    },
+    "outbox": {
+      "vehicle_db": "4317",
+      "station_db": "1576",
+      "grid_db": "284",
+      "allocation_db": "5871",
+      "session_db": "8064",
+      "metering_db": "1121",
+      "incident_db": "1582"
+    },
+    "processed": {
+      "grid_db": "3551",
+      "allocation_db": "13617",
+      "session_db": "8306",
+      "station_db": "9678",
+      "incident_db": "11250",
+      "metering_db": "8096"
+    },
+    "feeder": {
+      "capacityKw": 50.0,
+      "committedKw": 0.0,
+      "version": 4
+    },
+    "incidents": 860
+  },
+  "checks": [
+    {
+      "check": "run events found for the P1 flows",
+      "status": "FAIL",
+      "detail": "[]"
+    },
+    {
+      "check": "sessions identical after duplicate delivery",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "feeder identical after duplicate delivery",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "processed identical after duplicate delivery",
+      "status": "FAIL",
+      "detail": "before={'grid_db': '3551', 'allocation_db': '13615', 'session_db': '8304', 'station_db': '9674', 'incident_db': '11246', 'metering_db': '8094'} after={'grid_db': '3551', 'allocation_db': '13617', 'session_db': '8306', 'station_db': '9678', 'incident_db': '11250', 'metering_db': '8096'}"
+    },
+    {
+      "check": "incidents identical after duplicate delivery",
+      "status": "FAIL",
+      "detail": "before=859 after=860"
+    },
+    {
+      "check": "no new outbox events in any service (duplicates caused no new effects)",
+      "status": "FAIL",
+      "detail": "before={'vehicle_db': '4317', 'station_db': '1575', 'grid_db': '284', 'allocation_db': '5871', 'session_db': '8062', 'metering_db': '1121', 'incident_db': '1580'} after={'vehicle_db': '4317', 'station_db': '1576', 'grid_db': '284', 'allocation_db': '5871', 'session_db': '8064', 'metering_db': '1121', 'incident_db': '1582'}"
+    }
+  ]
+}

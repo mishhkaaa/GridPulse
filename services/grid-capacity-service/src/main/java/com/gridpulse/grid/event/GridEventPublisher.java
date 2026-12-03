@@ -53,11 +53,12 @@ public class GridEventPublisher {
                 "reservationId", reservation.getReservationId().toString(),
                 "sessionId", reservation.getSessionId().toString(),
                 "feederId", reservation.getFeederId().toString(),
-                "previousGrantedKw", previousKw,
-                "newGrantedKw", reservation.getGrantedKw()
+                "previousKw", previousKw,
+                "newKw", reservation.getGrantedKw(),
+                "reason", "CAPACITY_CURTAILMENT"   // contract: grid.reservation.adjusted.v1 requires previousKw/newKw/reason
         );
         writeOutbox("grid.reservation.adjusted", reservation.getFeederId().toString(),
-                reservation.getFeederId(), correlationId, null, payload);
+                reservation.getFeederId(), reservation.getSessionId(), null, payload);   // session id = workflow correlation id
     }
 
     public void publishReservationReleased(Reservation reservation, UUID correlationId) {
@@ -69,29 +70,45 @@ public class GridEventPublisher {
                 "reason", reservation.getReleaseReason()
         );
         writeOutbox("grid.reservation.released", reservation.getFeederId().toString(),
-                reservation.getFeederId(), correlationId, null, payload);
+                reservation.getFeederId(), reservation.getSessionId(), null, payload);   // session id = workflow correlation id
     }
 
     private void writeOutbox(String eventType, String key, UUID aggregateId,
                               UUID correlationId, UUID causationId, Object payloadObj) {
         try {
             var eventId = UUID.randomUUID();
-            var envelope = Map.of(
-                    "eventId", eventId.toString(),
-                    "eventType", eventType,
-                    "schemaVersion", 1,
-                    "occurredAt", Instant.now().toString(),
-                    "producer", PRODUCER,
-                    "aggregateType", "Feeder",
-                    "aggregateId", aggregateId.toString(),
-                    "correlationId", correlationId != null ? correlationId.toString() : UUID.randomUUID().toString(),
-                    "causationId", causationId != null ? (Object) causationId.toString() : null,
-                    "payload", payloadObj
-            );
+            // LinkedHashMap, not Map.of: causationId is legitimately null and Map.of rejects null values (every outbox write used to throw NPE).
+            var envelope = new java.util.LinkedHashMap<String, Object>();
+            envelope.put("eventId", eventId.toString());
+            envelope.put("eventType", eventType);
+            envelope.put("schemaVersion", 1);
+            envelope.put("occurredAt", Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString());
+            envelope.put("producer", PRODUCER);
+            envelope.put("aggregateType", "Feeder");
+            envelope.put("aggregateId", aggregateId.toString());
+            envelope.put("correlationId", correlationId != null ? correlationId.toString() : UUID.randomUUID().toString());
+            envelope.put("causationId", causationId != null ? causationId.toString() : null);
+            envelope.put("payload", payloadObj);
             var json = objectMapper.writeValueAsString(envelope);
-            outboxRepo.save(new OutboxEvent(eventId, TOPIC, key, eventType, json));
+            outboxRepo.save(new OutboxEvent(eventId, TOPIC, key, eventType, json)
+                    .withHeaders(outboxHeaders(String.valueOf(envelope.get("correlationId")))));
         } catch (Exception e) {
             throw new RuntimeException("Failed to write outbox event: " + eventType, e);
         }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.tracing.Tracer tracer;
+
+    /** Headers persisted with the outbox row: W3C traceparent of the CURRENT span (the relay publishes later, on another thread) and the correlation id. */
+    private String outboxHeaders(String correlationId) {
+        var sb = new StringBuilder("{\"x-correlation-id\":\"").append(correlationId).append('"');
+        var span = tracer == null ? null : tracer.currentSpan();
+        if (span != null) {
+            var c = span.context();
+            sb.append(",\"traceparent\":\"00-").append(c.traceId()).append('-').append(c.spanId()).append('-')
+              .append(Boolean.FALSE.equals(c.sampled()) ? "00" : "01").append('"');
+        }
+        return sb.append('}').toString();
     }
 }

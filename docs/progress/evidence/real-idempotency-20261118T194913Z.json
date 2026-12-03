@@ -1,0 +1,213 @@
+{
+  "passed": true,
+  "basedOn": "real-flow-20261118T194019Z.json",
+  "duplicatesPublished": 42,
+  "eventTypes": {
+    "vehicle.registered": 2,
+    "station.registered": 1,
+    "station.offline": 1,
+    "charging.requested": 2,
+    "charging.started": 2,
+    "charging.completed": 2,
+    "allocation.created": 2,
+    "grid.reservation.released": 2
+  },
+  "before": {
+    "sessions": {
+      "416f1843": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.219,
+        "transitions": 4,
+        "reservations": [
+          [
+            "045ccf33",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.649
+          ]
+        ],
+        "allocations": [
+          [
+            "e1344832",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.219,
+          22,
+          22
+        ]
+      },
+      "e6748270": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.219,
+        "transitions": 4,
+        "reservations": [
+          [
+            "842e63d9",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.651
+          ]
+        ],
+        "allocations": [
+          [
+            "715b7be4",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.2194,
+          22,
+          22
+        ]
+      }
+    },
+    "outbox": {
+      "vehicle_db": "5",
+      "station_db": "6",
+      "grid_db": "4",
+      "allocation_db": "4",
+      "session_db": "12",
+      "metering_db": "88",
+      "incident_db": "3"
+    },
+    "processed": {
+      "grid_db": "4",
+      "allocation_db": "23",
+      "session_db": "99",
+      "station_db": "15",
+      "incident_db": "110",
+      "metering_db": "12"
+    },
+    "feeder": {
+      "capacityKw": 50.0,
+      "committedKw": 0.0,
+      "version": 4
+    },
+    "incidents": 3
+  },
+  "after": {
+    "sessions": {
+      "416f1843": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.219,
+        "transitions": 4,
+        "reservations": [
+          [
+            "045ccf33",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.649
+          ]
+        ],
+        "allocations": [
+          [
+            "e1344832",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.219,
+          22,
+          22
+        ]
+      },
+      "e6748270": {
+        "status": "COMPLETED",
+        "version": 23,
+        "deliveredEnergyKwh": 1.219,
+        "transitions": 4,
+        "reservations": [
+          [
+            "842e63d9",
+            "RELEASED",
+            "SESSION_ENDED",
+            6.651
+          ]
+        ],
+        "allocations": [
+          [
+            "715b7be4",
+            "CREATED"
+          ]
+        ],
+        "claims": [
+          "RELEASED"
+        ],
+        "meter": [
+          1.2194,
+          22,
+          22
+        ]
+      }
+    },
+    "outbox": {
+      "vehicle_db": "5",
+      "station_db": "6",
+      "grid_db": "4",
+      "allocation_db": "4",
+      "session_db": "12",
+      "metering_db": "88",
+      "incident_db": "3"
+    },
+    "processed": {
+      "grid_db": "4",
+      "allocation_db": "23",
+      "session_db": "99",
+      "station_db": "15",
+      "incident_db": "110",
+      "metering_db": "12"
+    },
+    "feeder": {
+      "capacityKw": 50.0,
+      "committedKw": 0.0,
+      "version": 4
+    },
+    "incidents": 3
+  },
+  "checks": [
+    {
+      "check": "run events found for the P1 flows",
+      "status": "PASS",
+      "detail": "['allocation.created', 'charging.completed', 'charging.requested', 'charging.started', 'grid.reservation.released', 'station.offline', 'station.registered', 'vehicle.registered']"
+    },
+    {
+      "check": "sessions identical after duplicate delivery",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "feeder identical after duplicate delivery",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "processed identical after duplicate delivery",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "incidents identical after duplicate delivery",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "no new outbox events in any service (duplicates caused no new effects)",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

@@ -4,7 +4,9 @@
 #
 # Profiles:   infra  -> postgres, redis, kafka, kafka-init
 #             obs    -> prometheus, grafana, tempo
-#             apps   -> the four Person 2 services (Person 1 services are not included)
+#             apps   -> ALL SEVEN business services (Person 1: grid, allocation, session; Person 2: vehicle, station, metering, incident)
+#             edge   -> Eureka discovery server, API gateway, React frontend
+#             full stack = infra + obs + apps + edge; use scripts/compose-up.sh [infra|obs|apps|edge|full|test|down]
 # Run from repo root:  docker compose --env-file .env -f infrastructure/docker/docker-compose.yml --profile infra up -d
 
 name: gridpulse
@@ -14,6 +16,8 @@ services:
     profiles: [apps]
     build: { context: ../../services/vehicle-service }
     environment:
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_URL: http://discovery-server:8761/eureka
       DB_URL: jdbc:postgresql://postgres:5432/vehicle_db
       DB_USER: gp_vehicle
       GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
@@ -30,6 +34,8 @@ services:
     profiles: [apps]
     build: { context: ../../services/station-service }
     environment:
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_URL: http://discovery-server:8761/eureka
       DB_URL: jdbc:postgresql://postgres:5432/station_db
       DB_USER: gp_station
       GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
@@ -50,6 +56,8 @@ services:
     profiles: [apps]
     build: { context: ../../services/metering-service }
     environment:
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_URL: http://discovery-server:8761/eureka
       DB_URL: jdbc:postgresql://postgres:5432/metering_db
       DB_USER: gp_metering
       GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
@@ -70,12 +78,14 @@ services:
     profiles: [apps]
     build: { context: ../../services/incident-recovery-service }
     environment:
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_URL: http://discovery-server:8761/eureka
       DB_URL: jdbc:postgresql://postgres:5432/incident_db
       DB_USER: gp_incident
       GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
       KAFKA_BOOTSTRAP: kafka:19092
-      GRID_URL: http://host.docker.internal:8083
-      SESSION_URL: http://host.docker.internal:8085
+      GRID_URL: http://grid-capacity-service:8083
+      SESSION_URL: http://charging-session-service:8085
       STATION_URL: http://station-service:8082
       TELEMETRY_SILENT_AFTER_SEC: ${TELEMETRY_SILENT_AFTER_SEC:-30}
       RECONCILIATION_INTERVAL_MS: ${RECONCILIATION_INTERVAL_MS:-60000}
@@ -87,6 +97,108 @@ services:
       kafka-init: { condition: service_completed_successfully }
     mem_limit: 512m
 
+  grid-capacity-service:
+    profiles: [apps]
+    build: { context: ../../services/grid-capacity-service }
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_HOST: discovery-server
+      EUREKA_PORT: 8761
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+    ports: ["8083:8083"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    mem_limit: 512m
+
+  allocation-service:
+    profiles: [apps]
+    build: { context: ../../services/allocation-service }
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_HOST: discovery-server
+      EUREKA_PORT: 8761
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+      GRID_SERVICE_URL: http://grid-capacity-service:8083
+      STATION_SERVICE_URL: http://station-service:8082
+    ports: ["8084:8084"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    mem_limit: 640m
+
+  charging-session-service:
+    profiles: [apps]
+    build: { context: ../../services/charging-session-service }
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_HOST: discovery-server
+      EUREKA_PORT: 8761
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+      GRID_SERVICE_URL: http://grid-capacity-service:8083
+    ports: ["8085:8085"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    mem_limit: 512m
+
+  discovery-server:
+    profiles: [edge]
+    build: { context: ../../infrastructure/discovery-server }
+    ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8761'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    mem_limit: 256m
+
+  api-gateway:
+    profiles: [edge]
+    build: { context: ../../infrastructure/api-gateway }
+    environment:
+      EUREKA_ENABLED: "true"
+      EUREKA_URL: http://discovery-server:8761/eureka
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+      GRIDPULSE_JWT_SECRET: ${GRIDPULSE_JWT_SECRET:?set GRIDPULSE_JWT_SECRET in .env (>= 32 chars)}
+      GRIDPULSE_OPERATOR_PASSWORD: ${GRIDPULSE_OPERATOR_PASSWORD:-}
+      GRIDPULSE_ADMIN_PASSWORD: ${GRIDPULSE_ADMIN_PASSWORD:-}
+    ports: ["8080:8080"]            # public API; the management port 8090 is NOT published
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      discovery-server: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: 384m
+
+  frontend:
+    profiles: [edge]
+    build: { context: ../../frontend }
+    environment:
+      GATEWAY_UPSTREAM: api-gateway:8080
+      PROMETHEUS_UPSTREAM: prometheus:9090
+      SIM_UPSTREAM: host.docker.internal:8099
+    ports: ["${FRONTEND_PORT:-5173}:80"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: [api-gateway]
+    mem_limit: 64m
+
   postgres:
     image: postgres:17.11-alpine
     profiles: [infra]
@@ -94,7 +206,7 @@ services:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set in .env}
       GP_DB_PASSWORD: ${GP_DB_PASSWORD:?set in .env}
-    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]   # loopback only: never exposed to the network
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ../database/init:/docker-entrypoint-initdb.d:ro
@@ -111,7 +223,7 @@ services:
     profiles: [infra]
     # Ephemeral by design: never the sole authority for anything (docs/architecture/04-data-architecture.md section 4).
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
-    ports: ["${REDIS_PORT:-6379}:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -127,7 +239,7 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:19092,CONTROLLER://:9093,EXTERNAL://:9092
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,EXTERNAL://localhost:${KAFKA_PORT:-9092}
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,EXTERNAL://127.0.0.1:${KAFKA_PORT:-9092}
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
@@ -138,7 +250,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
-    ports: ["${KAFKA_PORT:-9092}:9092"]
+    ports: ["127.0.0.1:${KAFKA_PORT:-9092}:9092"]
     volumes: [kafkadata:/var/lib/kafka/data]
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 >/dev/null 2>&1"]
@@ -160,9 +272,9 @@ services:
     image: prom/prometheus:v3.15.1
     profiles: [obs]
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d", "--web.enable-lifecycle"]
-    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
     volumes:
-      - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${PROMETHEUS_CONFIG:-../observability/prometheus/prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - promdata:/prometheus
     extra_hosts: ["host.docker.internal:host-gateway"]
     mem_limit: 512m
@@ -172,13 +284,13 @@ services:
     profiles: [obs]
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     ports:
-      - "${TEMPO_PORT:-3200}:3200"      # query API
-      - "4318:4318"                      # OTLP/HTTP (services export here)
-      - "4317:4317"                      # OTLP/gRPC
+      - "127.0.0.1:${TEMPO_PORT:-3200}:3200"      # query API
+      - "127.0.0.1:4318:4318"                      # OTLP/HTTP (services export here)
+      - "127.0.0.1:4317:4317"                      # OTLP/gRPC
     volumes:
       - ../observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempodata:/var/tempo
-    mem_limit: 512m
+    mem_limit: 1g   # 512m was OOM-killed (exit 137) under trace load in both the dev and the isolated stack
 
   grafana:
     image: grafana/grafana:13.0.13
@@ -187,7 +299,7 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
-    ports: ["${GRAFANA_PORT:-3000}:3000"]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
     volumes:
       - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro

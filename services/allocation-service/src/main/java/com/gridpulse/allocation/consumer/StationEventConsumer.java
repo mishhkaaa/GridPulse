@@ -28,6 +28,9 @@ import java.util.UUID;
 public class StationEventConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(StationEventConsumer.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER = "allocation-service-station";
 
     private final ChargerProfileRepository chargerRepo;
@@ -62,6 +65,7 @@ public class StationEventConsumer {
             var eventType = node.path("eventType").asText();
 
             if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER, eventId)) {
+                if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER).increment();
                 ignoredCounter.increment();
                 ack.acknowledge();
                 return;

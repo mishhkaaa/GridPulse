@@ -23,6 +23,9 @@ import java.util.UUID;
 public class VehicleEventConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(VehicleEventConsumer.class);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry dupMeters;
     private static final String CONSUMER = "allocation-service-vehicle";
 
     private final VehicleProfileRepository vehicleRepo;
@@ -49,6 +52,7 @@ public class VehicleEventConsumer {
             var eventType = node.path("eventType").asText();
 
             if (processedEventRepo.existsByIdConsumerAndIdEventId(CONSUMER, eventId)) {
+                if (dupMeters != null) dupMeters.counter("gridpulse_events_duplicate_total", "consumer", CONSUMER).increment();
                 ack.acknowledge();
                 return;
             }

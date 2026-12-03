@@ -1,0 +1,63 @@
+{
+  "name": "real-stack-flow",
+  "description": "Integration sprint 1: run against the REAL seven services (no stubs). 1 feeder (50 kW), 1 station with 2 chargers, 2 vehicles, deterministic seed. Each session charges 1.2 kWh (78->80 percent of 60 kWh). TIME MODEL: services judge deadlines in WALL-clock hours, so speed must keep energy/(wall deadline) below the vehicle limit: at speed 4 a 3000-3300 sim-second dwell is a 12.5-13.75 minute wall deadline (about 6 kW required vs 11 kW available). At speed 60 the same dwell is ~50 s and Allocation correctly answers DEADLINE_INFEASIBLE. Completion is decided by Metering progress -> Session, never by the simulator.",
+  "seed": 20261118,
+  "speed": 4,
+  "durationSimSec": 600,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "kafkaBootstrap": "127.0.0.1:9092",
+    "vehicleUrl": "http://127.0.0.1:8081",
+    "stationUrl": "http://127.0.0.1:8082",
+    "gridUrl": "http://127.0.0.1:8083",
+    "sessionUrl": "http://127.0.0.1:8085"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Real Flow Feeder",
+        "capacityKw": 50
+      }
+    ],
+    "stationsPerFeeder": 1,
+    "chargersPerStation": 2,
+    "chargerMaxPowerKw": [
+      22,
+      11
+    ]
+  },
+  "fleet": {
+    "vehicles": 2,
+    "batteryCapacityKwh": {
+      "kind": "fixed",
+      "value": 60
+    },
+    "initialSocPercent": {
+      "kind": "fixed",
+      "value": 78
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "fixed",
+      "value": 11
+    }
+  },
+  "arrivals": {
+    "profile": "constant",
+    "meanPerSimHour": 60,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3000,
+      "max": 3300
+    }
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 2
+  },
+  "faults": {}
+}

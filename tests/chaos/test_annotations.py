@@ -6,7 +6,7 @@ import chaos
 def test_annotation_records_failure_without_leaking_credentials(tmp_path, monkeypatch):
     class Client:
         def post(self, url, **kwargs):
-            assert url == "http://localhost:3000/api/annotations"
+            assert url == "http://127.0.0.1:3000/api/annotations"
             assert kwargs["json"]["tags"] == ["gridpulse-chaos", "sample"]
             return SimpleNamespace(status_code=403)
     monkeypatch.setattr(chaos, "RESULTS", tmp_path)

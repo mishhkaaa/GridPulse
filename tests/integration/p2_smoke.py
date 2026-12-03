@@ -23,14 +23,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(next(p for p in _pl.Path(__file__).resolve().parents if (p / "tests" / "common" / "gwauth.py").exists()) / "tests" / "common"))
+from gwauth import GatewayAuth  # noqa: E402  (bearer token for the gateway, ADR-0020)
+
 from confluent_kafka import Consumer
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[2]
-URLS = {"vehicle": "http://localhost:8081", "station": "http://localhost:8082", "grid": "http://localhost:8083", "session": "http://localhost:8085",
-        "metering": "http://localhost:8086", "incident": "http://localhost:8087"}
-KAFKA = "localhost:9092"
-http = httpx.Client(timeout=10.0)
+URLS = {"vehicle": "http://127.0.0.1:8081", "station": "http://127.0.0.1:8082", "grid": "http://127.0.0.1:8083", "session": "http://127.0.0.1:8085",
+        "metering": "http://127.0.0.1:8086", "incident": "http://127.0.0.1:8087"}
+KAFKA = "127.0.0.1:9092"
+http = httpx.Client(auth=GatewayAuth(), timeout=10.0)
 checks: list[dict] = []
 
 
@@ -196,9 +200,9 @@ def main() -> int:
         check(f"10 reconciliation run {n} completed with no repairs/failures", bool(done) and done["status"] == "COMPLETED" and not bad, str(bad))
     for name, port, needle in (("vehicle", 8081, "gridpulse_vehicles_registered_total"), ("station", 8082, "gridpulse_chargers"), ("metering", 8086, "gridpulse_meter_readings_ingested_total"),
                                ("incident", 8087, "gridpulse_incidents_total")):
-        txt = http.get(f"http://localhost:{port}/actuator/prometheus").text
+        txt = http.get(f"http://127.0.0.1:{port}/actuator/prometheus").text
         check(f"10 {name} exposes {needle}", needle in txt)
-    metering = http.get("http://localhost:8086/actuator/prometheus").text
+    metering = http.get("http://127.0.0.1:8086/actuator/prometheus").text
     dup = [float(l.split()[-1]) for l in metering.splitlines() if l.startswith("gridpulse_meter_readings_duplicate_total")]
     check("7 metering counted the duplicate readings it discarded", bool(dup) and dup[0] >= 1 if completed else True, str(dup))
 

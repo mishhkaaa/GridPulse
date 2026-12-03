@@ -1,0 +1,37 @@
+# OPTIONAL observability overlay: core GridPulse (../) + Prometheus, Tempo, Grafana. Deploy with `bash scripts/k8s-up.sh --obs`.
+# Kept separate because it needs about 0.5-1.5 GB more memory than the core on a 16 GB laptop. Same configuration files as Docker Compose.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gridpulse
+resources:
+  - ../base
+  - observability.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - prometheus.yml=prometheus.k8s.yml
+  - name: tempo-config
+    files:
+      - tempo.yaml=../../observability/tempo/tempo.yaml
+  - name: grafana-datasources
+    files:
+      - datasources.yml=../../observability/grafana/provisioning/datasources/datasources.yml
+  - name: grafana-dashboard-provider
+    files:
+      - dashboards.yml=../../observability/grafana/provisioning/dashboards/dashboards.yml
+  - name: grafana-dashboards
+    files:
+      - ../../observability/grafana/dashboards/gp-ev-grid.json
+      - ../../observability/grafana/dashboards/gp-kafka-events.json
+      - ../../observability/grafana/dashboards/gp-kafka-processing.json
+      - ../../observability/grafana/dashboards/gp-resilience-chaos.json
+      - ../../observability/grafana/dashboards/gp-resilience-recovery.json
+      - ../../observability/grafana/dashboards/gp-system-overview.json
+patches:
+  - target: { kind: Deployment, name: frontend }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1/value
+        value: prometheus:9090

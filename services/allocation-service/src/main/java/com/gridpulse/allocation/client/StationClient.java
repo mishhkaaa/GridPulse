@@ -23,6 +23,8 @@ public class StationClient {
 
     private static final Logger log = LoggerFactory.getLogger(StationClient.class);
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
     private final RestTemplate restTemplate;
 
     @Value("${gridpulse.station.base-url:http://localhost:8082}")
@@ -34,6 +36,15 @@ public class StationClient {
         factory.setConnectTimeout(300);
         factory.setReadTimeout(500);
         this.restTemplate.setRequestFactory(factory);
+    }
+
+    /**
+     * A bare {@code new RestTemplate()} has no ObservationRegistry: no client span and no traceparent header, so the called service's server span started
+     * a SEPARATE trace (found by the tracing verification: REST calls were missing from the distributed trace). The registry is set when Spring provides it.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setObservationRegistry(io.micrometer.observation.ObservationRegistry registry) {
+        this.restTemplate.setObservationRegistry(registry);
     }
 
     /**
@@ -50,11 +61,15 @@ public class StationClient {
             var response = restTemplate.postForEntity(
                     baseUrl + "/api/v1/chargers/" + chargerId + "/claims",
                     new HttpEntity<>(body, jsonHeaders()),
-                    JsonNode.class);
-            var node = response.getBody();
+                    String.class);
+            // Read the body as text and parse it with the Jackson 2 ObjectMapper this class already uses: under Spring Framework 7 RestTemplate's
+            // message converters are Jackson 3, which cannot deserialize the Jackson 2 JsonNode type (every call failed with "Type definition error").
+            var node = parseJson(JSON, response.getBody());
+            // Contract (station-service.yaml Claim): {chargerId, sessionId, status, expiresAt, createdAt}. There is NO claimId field: parsing one made
+            // every claim fail with IllegalArgumentException, which the circuit-breaker fallback reported as STATION_UNAVAILABLE.
             return new ClaimResponse(
-                    UUID.fromString(node.path("claimId").asText()),
                     UUID.fromString(node.path("chargerId").asText()),
+                    UUID.fromString(node.path("sessionId").asText()),
                     node.path("status").asText()
             );
         } catch (HttpClientErrorException e) {
@@ -79,6 +94,15 @@ public class StationClient {
         }
     }
 
+    /**
+     * A 409 means "this charger is taken by another session": an expected business outcome that AllocationService answers by trying the next
+     * candidate. It must reach the caller unchanged. Resilience4j selects the most specific fallback, so without this overload the catch-all
+     * Throwable fallback below rewrote every conflict into StationUnavailableException and no second charger was ever tried.
+     */
+    public ClaimResponse claimFallback(UUID chargerId, UUID sessionId, ChargerConflictException e) {
+        throw e;
+    }
+
     // Fallback when circuit is open
     public ClaimResponse claimFallback(UUID chargerId, UUID sessionId, Throwable t) {
         log.warn("Station circuit open, claim failed for charger {}", chargerId);
@@ -91,7 +115,7 @@ public class StationClient {
         return headers;
     }
 
-    public record ClaimResponse(UUID claimId, UUID chargerId, String status) {}
+    public record ClaimResponse(UUID chargerId, UUID sessionId, String status) {}
 
     public static class ChargerConflictException extends RuntimeException {
         public ChargerConflictException(String msg) { super(msg); }
@@ -99,5 +123,13 @@ public class StationClient {
 
     public static class StationUnavailableException extends RuntimeException {
         public StationUnavailableException(String msg, Throwable cause) { super(msg, cause); }
+    }
+
+    private static JsonNode parseJson(com.fasterxml.jackson.databind.ObjectMapper mapper, String body) {
+        try {
+            return mapper.readTree(body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("unparseable response body: " + e.getOriginalMessage(), e);
+        }
     }
 }

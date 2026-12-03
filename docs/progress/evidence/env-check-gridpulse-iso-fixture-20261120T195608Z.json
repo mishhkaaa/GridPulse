@@ -1,0 +1,157 @@
+{
+  "passed": true,
+  "project": "gridpulse-iso",
+  "expect": "fixture",
+  "checks": [
+    {
+      "check": "vehicle_db: Flyway migrations applied",
+      "status": "PASS",
+      "detail": "1 successful migrations"
+    },
+    {
+      "check": "vehicle_db.vehicles: = 20",
+      "status": "PASS",
+      "detail": "20 rows"
+    },
+    {
+      "check": "vehicle_db: no unpublished outbox rows",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "station_db: Flyway migrations applied",
+      "status": "PASS",
+      "detail": "1 successful migrations"
+    },
+    {
+      "check": "station_db.stations: = 3",
+      "status": "PASS",
+      "detail": "3 rows"
+    },
+    {
+      "check": "station_db.chargers: = 6",
+      "status": "PASS",
+      "detail": "6 rows"
+    },
+    {
+      "check": "station_db.charger_claims: empty",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "check": "station_db: no unpublished outbox rows",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "grid_db: Flyway migrations applied",
+      "status": "PASS",
+      "detail": "1 successful migrations"
+    },
+    {
+      "check": "grid_db.feeders: = 1",
+      "status": "PASS",
+      "detail": "1 rows"
+    },
+    {
+      "check": "grid_db.reservations: empty",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "check": "grid_db: no unpublished outbox rows",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "allocation_db: Flyway migrations applied",
+      "status": "PASS",
+      "detail": "1 successful migrations"
+    },
+    {
+      "check": "allocation_db.allocation_requests: empty",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "check": "allocation_db.allocation_decisions: empty",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "check": "allocation_db.vehicle_profiles: empty",
+      "status": "PASS",
+      "detail": "20 rows"
+    },
+    {
+      "check": "allocation_db.charger_profiles: empty",
+      "status": "PASS",
+      "detail": "6 rows"
+    },
+    {
+      "check": "allocation_db: no unpublished outbox rows",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "session_db: Flyway migrations applied",
+      "status": "PASS",
+      "detail": "1 successful migrations"
+    },
+    {
+      "check": "session_db.charging_sessions: = 0",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "check": "session_db.session_transitions: empty",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "check": "session_db: no unpublished outbox rows",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "metering_db: Flyway migrations applied",
+      "status": "PASS",
+      "detail": "1 successful migrations"
+    },
+    {
+      "check": "metering_db.session_meter_state: empty",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "check": "metering_db: no unpublished outbox rows",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "incident_db: Flyway migrations applied",
+      "status": "PASS",
+      "detail": "2 successful migrations"
+    },
+    {
+      "check": "incident_db.incidents: empty",
+      "status": "PASS",
+      "detail": "3 rows"
+    },
+    {
+      "check": "incident_db: no unpublished outbox rows",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "grid_db: no active reservations",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "check": "session_db: no open sessions",
+      "status": "PASS",
+      "detail": "0"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+ "section": "security",
+ "finishedAt": "2026-11-24T16:51:53.932120+00:00",
+ "passed": 3,
+ "total": 4,
+ "checks": [
+  {
+   "section": "security",
+   "check": "no token -> 401 UNAUTHENTICATED (problem+json, WWW-Authenticate, correlation id)",
+   "status": "PASS",
+   "detail": "HTTP 401 code=UNAUTHENTICATED"
+  },
+  {
+   "section": "security",
+   "check": "malformed token -> 401",
+   "status": "PASS",
+   "detail": "HTTP 401"
+  },
+  {
+   "section": "security",
+   "check": "wrong password -> 401 INVALID_CREDENTIALS",
+   "status": "PASS",
+   "detail": "HTTP 401"
+  },
+  {
+   "section": "security",
+   "check": "section crashed: ReadTimeout",
+   "status": "FAIL",
+   "detail": "timed out"
+  }
+ ]
+}

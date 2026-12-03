@@ -19,6 +19,7 @@ Items that need a human decision or a fact that could not be verified during ini
 | OD-12 | Static API key at the gateway as a stretch goal? | Scope | No auth (ADR-0011) | W10 | both |
 | OD-13 | Redis host port clash (6379 used by another local project on the authoring machine) | Environment-specific | `REDIS_PORT` override in `.env` | n/a | each dev |
 | OD-14 | Prism (`stoplight/prism`) image tag and its handling of relative `$ref`s into `common.yaml` for mocking | Not verified (no image pulled) | WireMock stubs written by hand if Prism fails | before first mock use (W2) | consumer of the mock |
+| OD-15 | Confirm ADR-0019: Person 1's services moved to Boot 4.0.9 (JPA kept), added to the root build | Done by the integration engineer without Person 1 present | Accepted provisionally | next sync | both |
 
 ## Resolved
 _None yet._

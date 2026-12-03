@@ -1,0 +1,138 @@
+{
+  "passed": true,
+  "traceId": "1f2a06faeaa441b0a3247e5eb723635d",
+  "sessionId": "4e88e7a6-8460-45e5-b8ae-7765cc3a11d4",
+  "services": [
+    "allocation-service",
+    "api-gateway",
+    "charging-session-service",
+    "grid-capacity-service",
+    "incident-recovery-service",
+    "metering-service",
+    "station-service"
+  ],
+  "checks": [
+    {
+      "check": "trace id supplied at the gateway is found in Tempo",
+      "status": "PASS",
+      "detail": "15 spans"
+    },
+    {
+      "check": ">= 4 distinct services contributed spans to ONE trace",
+      "status": "PASS",
+      "detail": "['allocation-service', 'api-gateway', 'charging-session-service', 'grid-capacity-service', 'incident-recovery-service', 'metering-service', 'station-service']"
+    },
+    {
+      "check": "the trace contains a Kafka consumer span (context crossed a Kafka hop)",
+      "status": "PASS",
+      "detail": "['allocation-service', 'charging-session-service', 'grid-capacity-service', 'incident-recovery-service', 'metering-service', 'station-service']"
+    }
+  ],
+  "spans": [
+    {
+      "service": "station-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "D7/vBCv/x64=",
+      "parentSpanId": "ZbiiRq8RWvI="
+    },
+    {
+      "service": "station-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "WtI9uHk8I5I=",
+      "parentSpanId": "f/Jmqeb1u+s="
+    },
+    {
+      "service": "metering-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "56NfJMgw/Rs=",
+      "parentSpanId": "ZbiiRq8RWvI="
+    },
+    {
+      "service": "metering-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "1Cqaplz1SL4=",
+      "parentSpanId": "f/Jmqeb1u+s="
+    },
+    {
+      "service": "api-gateway",
+      "name": "HTTP POST",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "x21N3lB+6gM=",
+      "parentSpanId": "XjGFJuIi6CY="
+    },
+    {
+      "service": "api-gateway",
+      "name": "evalsha",
+      "kind": "SPAN_KIND_CLIENT",
+      "spanId": "WiHWQ31uKL8=",
+      "parentSpanId": "XjGFJuIi6CY="
+    },
+    {
+      "service": "api-gateway",
+      "name": "http post",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "XjGFJuIi6CY=",
+      "parentSpanId": "GMa59YMCSZM="
+    },
+    {
+      "service": "charging-session-service",
+      "name": "gridpulse.allocation.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "f/Jmqeb1u+s=",
+      "parentSpanId": "fP8Edcg96Vk="
+    },
+    {
+      "service": "charging-session-service",
+      "name": "http post /api/v1/sessions",
+      "kind": "SPAN_KIND_SERVER",
+      "spanId": "ZbiiRq8RWvI=",
+      "parentSpanId": "x21N3lB+6gM="
+    },
+    {
+      "service": "incident-recovery-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "i1z7xwl4dDs=",
+      "parentSpanId": "f/Jmqeb1u+s="
+    },
+    {
+      "service": "incident-recovery-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "i1YyW8U0XFs=",
+      "parentSpanId": "ZbiiRq8RWvI="
+    },
+    {
+      "service": "allocation-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "KfX7ZizmwNY=",
+      "parentSpanId": "f/Jmqeb1u+s="
+    },
+    {
+      "service": "allocation-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "fP8Edcg96Vk=",
+      "parentSpanId": "ZbiiRq8RWvI="
+    },
+    {
+      "service": "grid-capacity-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "r05wJBN10ps=",
+      "parentSpanId": "ZbiiRq8RWvI="
+    },
+    {
+      "service": "grid-capacity-service",
+      "name": "gridpulse.session.events.v1 process",
+      "kind": "SPAN_KIND_CONSUMER",
+      "spanId": "pR3K/RBma1Y=",
+      "parentSpanId": "f/Jmqeb1u+s="
+    }
+  ]
+}

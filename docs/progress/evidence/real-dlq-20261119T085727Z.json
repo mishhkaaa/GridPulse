@@ -1,0 +1,69 @@
+{
+  "passed": false,
+  "topic": "gridpulse.grid.events.v1",
+  "marker": "POISON-8297e24a8f954c59b5a79ecd6ce3e8e3",
+  "dlqRecord": [
+    {
+      "headers": {
+        "x-dlq-reason": "NON_RETRYABLE: unparseable event: Unrecognized token 'this': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); byte offset: #UNKNOWN]",
+        "x-dlq-exception": "org.springframework.kafka.listener.ListenerExecutionFailedException: Listener method 'public void com.gridpulse.incident.IncidentConsumers.on(org.apache.kafka.clients.consumer.ConsumerRecord<java.lang.String, java.lang.String>)' threw exception",
+        "x-original-topic": "gridpulse.grid.events.v1",
+        "x-original-partition": "1",
+        "x-original-offset": "36"
+      },
+      "value": "this is not json POISON-8297e24a8f954c59b5a79ecd6ce3e8e3"
+    }
+  ],
+  "checks": [
+    {
+      "check": "consumer lag is 0 before the test",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "poison record reached the .dlq topic",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "DLQ header x-dlq-reason present",
+      "status": "PASS",
+      "detail": "NON_RETRYABLE: unparseable event: Unrecognized token 'this': was expecting (JSON String, Number, Array, Object or token "
+    },
+    {
+      "check": "DLQ header x-dlq-exception present",
+      "status": "PASS",
+      "detail": "org.springframework.kafka.listener.ListenerExecutionFailedException: Listener method 'public void com.gridpulse.incident"
+    },
+    {
+      "check": "DLQ header x-original-topic present",
+      "status": "PASS",
+      "detail": "gridpulse.grid.events.v1"
+    },
+    {
+      "check": "DLQ header x-original-partition present",
+      "status": "PASS",
+      "detail": "1"
+    },
+    {
+      "check": "DLQ header x-original-offset present",
+      "status": "PASS",
+      "detail": "36"
+    },
+    {
+      "check": "x-original-topic is the source topic",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "consumer groups of both P1 services return to lag 0 (partition not blocked)",
+      "status": "FAIL",
+      "detail": ""
+    },
+    {
+      "check": "a valid event published after the poison one is consumed (lag 0)",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

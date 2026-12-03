@@ -1,0 +1,127 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 500ms
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s           # follow Eureka changes (service restarts) quickly
+    gateway:
+      server:
+        webflux:
+          metrics:
+            enabled: true
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 20s
+          default-filters:
+            - RemoveRequestHeader=Authorization   # credentials stop at the gateway; business services never see the token
+            # Basic per-client rate limiting (Redis token bucket; Redis is ephemeral, a Redis outage fails OPEN, never blocks traffic).
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                deny-empty-key: false
+                redis-rate-limiter.replenishRate: ${GATEWAY_RATE_REPLENISH:200}
+                redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_BURST:400}
+          # Route table == "Gateway prefix(es)" column of docs/contracts/api-catalog.md. Each uri defaults to Eureka (lb://) and can be
+          # overridden with a direct URL (local fallback, tests): GATEWAY_URI_<NAME>=http://localhost:808x
+          routes:
+            - id: vehicle
+              uri: ${GATEWAY_URI_VEHICLE:lb://vehicle-service}
+              predicates: [ "Path=/api/v1/vehicles/**,/api/v1/vehicles" ]
+              filters: [ "CircuitBreaker=name=vehicle,fallbackUri=forward:/fallback/vehicle" ]
+            - id: station
+              uri: ${GATEWAY_URI_STATION:lb://station-service}
+              predicates: [ "Path=/api/v1/stations/**,/api/v1/stations,/api/v1/chargers/**,/api/v1/claims/**,/api/v1/claims" ]
+              filters: [ "CircuitBreaker=name=station,fallbackUri=forward:/fallback/station" ]
+            - id: grid-capacity
+              uri: ${GATEWAY_URI_GRID:lb://grid-capacity-service}
+              predicates: [ "Path=/api/v1/feeders/**,/api/v1/feeders,/api/v1/reservations/**,/api/v1/reservations" ]
+              filters: [ "CircuitBreaker=name=grid,fallbackUri=forward:/fallback/grid-capacity" ]
+            - id: allocation
+              uri: ${GATEWAY_URI_ALLOCATION:lb://allocation-service}
+              predicates: [ "Path=/api/v1/allocations/**,/api/v1/allocations,/api/v1/policy/**,/api/v1/policy" ]
+              filters: [ "CircuitBreaker=name=allocation,fallbackUri=forward:/fallback/allocation" ]
+            - id: charging-session
+              uri: ${GATEWAY_URI_SESSION:lb://charging-session-service}
+              predicates: [ "Path=/api/v1/sessions/**,/api/v1/sessions" ]
+              filters: [ "CircuitBreaker=name=session,fallbackUri=forward:/fallback/charging-session" ]
+            - id: metering
+              uri: ${GATEWAY_URI_METERING:lb://metering-service}
+              predicates: [ "Path=/api/v1/metering/**" ]
+              filters: [ "CircuitBreaker=name=metering,fallbackUri=forward:/fallback/metering" ]
+            - id: incident-recovery
+              uri: ${GATEWAY_URI_INCIDENT:lb://incident-recovery-service}
+              predicates: [ "Path=/api/v1/incidents/**,/api/v1/incidents,/api/v1/reconciliation/**,/api/v1/dlq/**,/api/v1/dlq,/api/v1/replays/**" ]
+              filters: [ "CircuitBreaker=name=incident,fallbackUri=forward:/fallback/incident-recovery" ]
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+
+gridpulse:
+  security:
+    # No secret has a default. jwt-secret (>= 32 bytes) is mandatory; an account without password/hash cannot log in.
+    jwt-secret: ${GRIDPULSE_JWT_SECRET:}
+    issuer: ${GRIDPULSE_JWT_ISSUER:gridpulse-gateway}
+    audience: ${GRIDPULSE_JWT_AUDIENCE:gridpulse-api}
+    token-ttl: ${GRIDPULSE_JWT_TTL:30m}
+    operator:
+      username: ${GRIDPULSE_OPERATOR_USER:operator}
+      password-hash: ${GRIDPULSE_OPERATOR_PASSWORD_HASH:}
+      password: ${GRIDPULSE_OPERATOR_PASSWORD:}
+    admin:
+      username: ${GRIDPULSE_ADMIN_USER:admin}
+      password-hash: ${GRIDPULSE_ADMIN_PASSWORD_HASH:}
+      password: ${GRIDPULSE_ADMIN_PASSWORD:}
+  gateway:
+    # (the legacy X-Admin-Token mechanism was replaced by ADMIN-role JWTs, ADR-0020)
+
+management:
+  server:
+    port: ${GATEWAY_MANAGEMENT_PORT:8090}   # actuator/prometheus are NOT served on the public port 8080
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        spring.cloud.gateway.requests: true
+    tags:
+      service: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

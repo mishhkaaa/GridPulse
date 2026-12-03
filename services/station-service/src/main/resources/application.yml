@@ -77,6 +77,8 @@ gridpulse:
     claim-sweep-interval-ms: 5000
 
 eureka:
+  instance:
+    prefer-ip-address: true   # register the reachable IP, not the machine host name (the gateway could not resolve it)
   client:
     enabled: ${EUREKA_ENABLED:false}
     service-url:

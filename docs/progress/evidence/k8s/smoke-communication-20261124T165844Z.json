@@ -1,0 +1,56 @@
+{
+ "section": "communication",
+ "finishedAt": "2026-11-24T16:58:44.477179+00:00",
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  {
+   "section": "communication",
+   "check": "session created through the authenticated gateway reached CHARGING (allocation -> grid reserve -> station claim -> confirm)",
+   "status": "PASS",
+   "detail": "session 4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80 status CHARGING"
+  },
+  {
+   "section": "communication",
+   "check": "SYNC: Allocation's REST client counter for POST /api/v1/reservations increased",
+   "status": "PASS",
+   "detail": "1 -> 2 (client, in allocation-service pod)"
+  },
+  {
+   "section": "communication",
+   "check": "SYNC: Grid Capacity's server counter for POST /api/v1/reservations increased by the same calls",
+   "status": "PASS",
+   "detail": "1 -> 2 (server, in grid-capacity-service pod)"
+  },
+  {
+   "section": "communication",
+   "check": "SYNC result: the reservation exists in Grid's database (owner) and Allocation recorded the decision in its own",
+   "status": "PASS",
+   "detail": "grid_db reservation c884a859-6760-4730-998e-e14cdfe2c180|CONFIRMED|1.400kW; allocation_db allocation 99dd8a26-94bf-3a7a-99c6-155979ce76db|CREATED|reservation=c884a859-6760-4730-998e-e14cdfe2c180"
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC producer: Session's outbox holds charging.started for the session, published to Kafka",
+   "status": "PASS",
+   "detail": "charging.started|gridpulse.session.events.v1|true|key=4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80"
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC consumer + result: Metering created its session context (its own database) after consuming charging.started",
+   "status": "PASS",
+   "detail": "metering_db.session_meter_state rows for the session: 1"
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC wire evidence: the charging.started record is on topic gridpulse.session.events.v1 (key, headers incl. traceparent/correlation, payload)",
+   "status": "PASS",
+   "detail": "traceparent:00-7834b94ad48579692eb10c4f15c04ceb-2033da214f44c950-01,x-correlation-id:4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80,x-event-id:589497a5-451c-4905-8d27-3b64355fb3b4,x-event-type:charging.started\t4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80\t{\"eventId\": \"589497a5-451c-4905-8d27-3b64355fb3b4\", \"payload\": {\"feederId\": \"97664d6f-e400-4943-a8fa-9e4e657c2df3\", \"chargerId\": \"3b3efc36-656c-428e-9d48-617f83ff1a09\", \"sessionId\": \"4adf5fba-ff2d-4a8b-a6b1-803d1b58fa80\", \"startedAt\": \"2026-11-24T16:58:13.476189422Z\", \"stationId\": \"8d1948a4-b7e8-44e2-ae20-fb6a5fe84216\", \"vehicleId\": \"bbd66565-c3e7-487a-bab4-4a8"
+  },
+  {
+   "section": "communication",
+   "check": "ASYNC correlation: the event carries the correlation id (= session id) and the W3C trace context",
+   "status": "PASS",
+   "detail": "see wire evidence"
+  }
+ ]
+}

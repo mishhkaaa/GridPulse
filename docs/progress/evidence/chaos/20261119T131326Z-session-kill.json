@@ -1,0 +1,148 @@
+{
+  "scenario": "session-kill",
+  "startedAt": "2026-11-19T13:13:26.030Z",
+  "finishedAt": "2026-11-19T13:19:26.978Z",
+  "faultDurationSec": 20,
+  "environment": "isolated local stack: Person 2 services + Person 1 REAL services",
+  "passed": true,
+  "timeline": {
+    "start": "2026-11-19T13:13:26.030Z",
+    "traffic_setup_done": "2026-11-19T13:13:28.576Z",
+    "fault_window_open": "2026-11-19T13:13:42.794Z",
+    "session_killed": "2026-11-19T13:13:45.918Z",
+    "session_restart_requested": "2026-11-19T13:14:12.322Z",
+    "session_healthy": "2026-11-19T13:15:09.902Z",
+    "outageSec": "84.3",
+    "recoverySec": "57.6",
+    "traffic_finished": "2026-11-19T13:19:10.244Z",
+    "end": "2026-11-19T13:19:26.978Z"
+  },
+  "metrics": {},
+  "notes": [
+    "0 sessions were accepted from the kill until after the restore (before the kill: 2)"
+  ],
+  "error": null,
+  "counts": {
+    "passed": 16,
+    "failed": 0,
+    "pending": 0
+  },
+  "checks": [
+    {
+      "name": "blast radius: the other six services stay healthy while session is down",
+      "status": "PASS",
+      "detail": "",
+      "verified_against": "real",
+      "extra": {}
+    },
+    {
+      "name": "session is healthy again after restart",
+      "status": "PASS",
+      "detail": "57.6 s from restart request",
+      "verified_against": "p2",
+      "extra": {
+        "recoverySec": 57.58
+      }
+    },
+    {
+      "name": "session: every accepted session reached a terminal state (none lost or stuck)",
+      "status": "PASS",
+      "detail": "{'COMPLETED': 2}",
+      "verified_against": "p2",
+      "extra": {
+        "sessions": 2
+      }
+    },
+    {
+      "name": "session: every session COMPLETED (the outage cost time, not correctness)",
+      "status": "PASS",
+      "detail": "{'COMPLETED': 2}",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "INV-1 (DB) committed power <= capacity and counter == sum(active granted_kw) on every feeder",
+      "status": "PASS",
+      "detail": "22 feeders, 0 with committed > capacity or counter != sum of active reservations",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "INV-2 (DB) at most one active reservation per session",
+      "status": "PASS",
+      "detail": "0 sessions with more than one active reservation",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "INV-3 (DB) at most one active claim per charger and per session",
+      "status": "PASS",
+      "detail": "0 chargers with >1 active claim, 0 sessions with >1 active claim",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "INV-4 (DB) every CHARGING session has a CONFIRMED reservation",
+      "status": "PASS",
+      "detail": "1 CHARGING sessions, 0 without a CONFIRMED reservation",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "INV-5 every recorded session transition is allowed by the state machine",
+      "status": "PASS",
+      "detail": "64 sessions checked, 0 invalid transitions",
+      "verified_against": "real",
+      "extra": {}
+    },
+    {
+      "name": "INV-6 (DB) at most one open session per vehicle",
+      "status": "PASS",
+      "detail": "0 vehicles with more than one open session",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "INV-7 (DB) accepted requests are durable: session row <=> charging.requested outbox row; outboxes drain",
+      "status": "PASS",
+      "detail": "0 sessions without a charging.requested outbox row; unpublished outbox rows {'session_db': 0, 'allocation_db': 0, 'grid_db': 0}",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "INV-9 (DB) every CREATED allocation references a reservation that Grid really granted",
+      "status": "PASS",
+      "detail": "45 allocation decisions with a reservation, 0 not known to Grid",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "R-1 (DB) terminal sessions release their reservation and charger claim",
+      "status": "PASS",
+      "detail": "62 terminal sessions, 0 still hold a reservation, 0 still hold a claim",
+      "verified_against": "real-db",
+      "extra": {}
+    },
+    {
+      "name": "INV-3 at most one active claim per charger and per session",
+      "status": "PASS",
+      "detail": "2 active claims, 0 violations",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "no duplicate unresolved incidents per (type, subject)",
+      "status": "PASS",
+      "detail": "45 unresolved, 0 duplicated",
+      "verified_against": "p2",
+      "extra": {}
+    },
+    {
+      "name": "no session stuck in REQUESTED/WAITING/RESERVED",
+      "status": "PASS",
+      "detail": "0 sessions stuck before CHARGING for more than 1800 s",
+      "verified_against": "real-db",
+      "extra": {}
+    }
+  ]
+}

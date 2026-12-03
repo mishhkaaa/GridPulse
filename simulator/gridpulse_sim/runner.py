@@ -287,6 +287,22 @@ class Runner:
         self.counts["telemetryReadingsSent"] += sent
         return sent
 
+    def _wait_for(self, a: Action, slice_wall: float = 0.5) -> bool:
+        """Sleeps until the action's simulated time in short slices; returns False if the action became moot while waiting."""
+        while self.clock.sim_now() < a.sim_t:
+            if self._moot(a):
+                return False
+            remaining_wall = (a.sim_t - self.clock.sim_now()) / self.clock.speed
+            self.clock._sleep(min(slice_wall, max(0.0, remaining_wall)))
+        return not self._moot(a)
+
+    def _moot(self, a: Action) -> bool:
+        """True for a scheduled driver action (depart/disconnect) on a session that is already terminal. Sessions end by the SERVICES' decision."""
+        if a.kind not in ("depart", "disconnect"):
+            return False
+        s = self.sessions.get(a.entity)
+        return s is not None and s.terminal
+
     # ------------------------------------------------------------------ run
     def _loop(self, fn, wall_interval: float) -> None:
         while not self._stop.wait(wall_interval):
@@ -307,7 +323,8 @@ class Runner:
             self._threads.append(t)
         try:
             for a in [x for x in self.plan.actions if x.sim_t != SETUP_T]:
-                self.clock.sleep_until_sim(a.sim_t)
+                if not self._wait_for(a):
+                    continue  # the service ended this session while we waited: its scheduled departure would only hold the run open
                 self.execute(a)
             self.clock.sleep_until_sim(self.scn["durationSimSec"])
             deadline = time.monotonic() + drain_wall_sec

@@ -201,7 +201,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (rule) (rate(gridpulse_reconciliation_findings_total[1m]))",
+          "expr": "sum by (check) (rate(gridpulse_reconciliation_findings_total[1m]))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

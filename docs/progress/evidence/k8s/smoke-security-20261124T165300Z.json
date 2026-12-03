@@ -1,0 +1,80 @@
+{
+ "section": "security",
+ "finishedAt": "2026-11-24T16:53:00.345553+00:00",
+ "passed": 12,
+ "total": 12,
+ "checks": [
+  {
+   "section": "security",
+   "check": "no token -> 401 UNAUTHENTICATED (problem+json, WWW-Authenticate, correlation id)",
+   "status": "PASS",
+   "detail": "HTTP 401 code=UNAUTHENTICATED"
+  },
+  {
+   "section": "security",
+   "check": "malformed token -> 401",
+   "status": "PASS",
+   "detail": "HTTP 401"
+  },
+  {
+   "section": "security",
+   "check": "wrong password -> 401 INVALID_CREDENTIALS",
+   "status": "PASS",
+   "detail": "HTTP 401"
+  },
+  {
+   "section": "security",
+   "check": "valid OPERATOR token -> 200 on a business route, correlation id echoed",
+   "status": "PASS",
+   "detail": "HTTP 200"
+  },
+  {
+   "section": "security",
+   "check": "OPERATOR on an administrative route -> 403 FORBIDDEN",
+   "status": "PASS",
+   "detail": "HTTP 403"
+  },
+  {
+   "section": "security",
+   "check": "ADMIN on an administrative route -> 200",
+   "status": "PASS",
+   "detail": "HTTP 200"
+  },
+  {
+   "section": "security",
+   "check": "token with a tampered signature -> 401",
+   "status": "PASS",
+   "detail": "HTTP 401"
+  },
+  {
+   "section": "security",
+   "check": "actuator is not routed through the gateway even for ADMIN (404)",
+   "status": "PASS",
+   "detail": "HTTP 404"
+  },
+  {
+   "section": "security",
+   "check": "client-supplied identity headers are ignored (still 403)",
+   "status": "PASS",
+   "detail": "HTTP 403"
+  },
+  {
+   "section": "security",
+   "check": "no Service of type NodePort/LoadBalancer or with externalIPs",
+   "status": "PASS",
+   "detail": "[]"
+  },
+  {
+   "section": "security",
+   "check": "no Ingress object exposes the business services",
+   "status": "PASS",
+   "detail": ""
+  },
+  {
+   "section": "security",
+   "check": "NetworkPolicy enforcement from another namespace (informational: BLOCKED means the CNI enforces the policy)",
+   "status": "PASS",
+   "detail": "direct connection from namespace gp-probe to vehicle-service:8081 -> pod \"probe\" deleted from gp-probe namespace"
+  }
+ ]
+}

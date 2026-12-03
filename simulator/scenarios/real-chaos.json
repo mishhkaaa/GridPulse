@@ -1,0 +1,63 @@
+{
+  "name": "real-chaos",
+  "description": "Chaos on the REAL stack: 4 vehicles arrive over ~100 s wall, 2 stations x 2 chargers on one 50 kW feeder, speed 4 (time-model feasible, see integration-sprint-1).",
+  "seed": 20261118,
+  "speed": 4,
+  "durationSimSec": 400,
+  "startSimTimeOfDay": "06:00",
+  "targets": {
+    "kafkaBootstrap": "127.0.0.1:9092",
+    "vehicleUrl": "http://127.0.0.1:8080",
+    "stationUrl": "http://127.0.0.1:8080",
+    "gridUrl": "http://127.0.0.1:8080",
+    "sessionUrl": "http://127.0.0.1:8080"
+  },
+  "topology": {
+    "feeders": [
+      {
+        "name": "Real Flow Feeder",
+        "capacityKw": 50
+      }
+    ],
+    "stationsPerFeeder": 2,
+    "chargersPerStation": 2,
+    "chargerMaxPowerKw": [
+      22,
+      11
+    ]
+  },
+  "fleet": {
+    "vehicles": 4,
+    "batteryCapacityKwh": {
+      "kind": "fixed",
+      "value": 60
+    },
+    "initialSocPercent": {
+      "kind": "fixed",
+      "value": 78
+    },
+    "targetSocPercent": {
+      "kind": "fixed",
+      "value": 80
+    },
+    "maxChargePowerKw": {
+      "kind": "fixed",
+      "value": 11
+    }
+  },
+  "arrivals": {
+    "profile": "constant",
+    "meanPerSimHour": 60,
+    "dwellSimSec": {
+      "kind": "uniform",
+      "min": 3000,
+      "max": 3300
+    }
+  },
+  "telemetry": {
+    "readingIntervalSimSec": 30,
+    "loadMultiplier": 1,
+    "heartbeatIntervalWallSec": 2
+  },
+  "faults": {}
+}

@@ -227,6 +227,22 @@ class StationApiIT {
     }
 
     @Test
+    void theGraceWindowStartsWhenTheServiceIsReadyNotWhenTheBeanWasCreated() throws Exception {
+        Reg r = registerStation("SlowBoot", 1);
+        UUID id = UUID.fromString(r.stationId());
+        // A slow boot: the bean was created long ago, the web server only became ready now. The station's score is stale because the SERVICE was down.
+        long readyAt = System.currentTimeMillis();
+        liveness.markReady(readyAt);
+        redis.opsForZSet().add(LivenessService.KEY, id.toString(), readyAt - 120_000);
+        assertThat(liveness.detectOnce(readyAt + 5_000)).as("5 s after READINESS the 15 s grace is still running").isZero();
+        mvc.perform(get("/api/v1/stations/" + r.stationId())).andExpect(jsonPath("$.status").value("ONLINE"));   // with the OLD construction-time grace this was OFFLINE
+        // once the grace that started at readiness is over, a station that never heartbeated IS declared offline
+        redis.opsForZSet().add(LivenessService.KEY, id.toString(), readyAt - 120_000);
+        assertThat(liveness.detectOnce(readyAt + 20_000)).isGreaterThanOrEqualTo(1);
+        mvc.perform(get("/api/v1/stations/" + r.stationId())).andExpect(jsonPath("$.status").value("OFFLINE"));
+    }
+
+    @Test
     void afterAServiceRestartStaleScoresAreNotHeldAgainstStationsUntilOneFullTimeoutHasPassed() throws Exception {
         Reg r = registerStation("StartupGrace", 1);
         UUID id = UUID.fromString(r.stationId());

@@ -1,0 +1,203 @@
+{
+  "experiment": "load",
+  "finishedAt": "2026-11-22T20:26:00.583735+00:00",
+  "params": {
+    "rates": [
+      5.0,
+      10.0,
+      20.0,
+      30.0,
+      40.0
+    ],
+    "stepSec": 25.0,
+    "warmupSec": 15.0,
+    "label": "rep3"
+  },
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.7",
+    "machine": {
+      "ramGb": 15.6,
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+      "logicalCpus": 12
+    },
+    "note": "ALL seven services, the gateway, PostgreSQL, Kafka, Redis, Prometheus, Tempo, Grafana and the load driver share ONE laptop; JVMs run with -Xmx384m. Numbers describe this environment, not a production deployment."
+  },
+  "fixture": {
+    "tag": "S21",
+    "chargers": 100,
+    "feederKw": 20000.0,
+    "vehicles": 3000
+  },
+  "steps": [
+    {
+      "step": "load-5rps",
+      "offeredRps": 5.0,
+      "seconds": 25.0,
+      "issued": 125,
+      "accepted202": 125,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 5.03,
+      "p50ms": 65.09020004887134,
+      "p95ms": 367.8062999388203,
+      "p99ms": 464.25550000276417,
+      "maxMs": 545.3347000293434,
+      "codes": {
+        "202": 125
+      },
+      "startedAt": 1795378807.7214797,
+      "endedAt": 1795378832.574072
+    },
+    {
+      "step": "load-10rps",
+      "offeredRps": 10.0,
+      "seconds": 25.0,
+      "issued": 250,
+      "accepted202": 250,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 10.0,
+      "p50ms": 60.700700036250055,
+      "p95ms": 121.29849998746067,
+      "p99ms": 154.54030002001673,
+      "maxMs": 164.885500096716,
+      "codes": {
+        "202": 250
+      },
+      "startedAt": 1795378832.5745904,
+      "endedAt": 1795378857.567932
+    },
+    {
+      "step": "load-20rps",
+      "offeredRps": 20.0,
+      "seconds": 25.0,
+      "issued": 500,
+      "accepted202": 500,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 19.84,
+      "p50ms": 78.42490007169545,
+      "p95ms": 166.57290002331138,
+      "p99ms": 222.19110000878572,
+      "maxMs": 428.6247999407351,
+      "codes": {
+        "202": 500
+      },
+      "startedAt": 1795378857.570693,
+      "endedAt": 1795378882.767425
+    },
+    {
+      "step": "load-30rps",
+      "offeredRps": 30.0,
+      "seconds": 25.0,
+      "issued": 750,
+      "accepted202": 750,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 20.75,
+      "p50ms": 8059.556099935435,
+      "p95ms": 22622.370500001125,
+      "p99ms": 26869.07550005708,
+      "maxMs": 33697.74249999318,
+      "codes": {
+        "202": 750
+      },
+      "startedAt": 1795378882.7769685,
+      "endedAt": 1795378918.9134245
+    },
+    {
+      "step": "load-40rps",
+      "offeredRps": 40.0,
+      "seconds": 25.0,
+      "issued": 1000,
+      "accepted202": 1000,
+      "failed": 0,
+      "errorRate": 0.0,
+      "achievedRps": 21.52,
+      "p50ms": 10214.60659999866,
+      "p95ms": 31114.525399985723,
+      "p99ms": 36655.58930009138,
+      "maxMs": 40901.88909997232,
+      "codes": {
+        "202": 1000
+      },
+      "startedAt": 1795378918.9140556,
+      "endedAt": 1795378965.3857234
+    }
+  ],
+  "stages": {
+    "windowSec": 157.7,
+    "1_httpRequestsIssuedPerSec": 16.65,
+    "2_httpAcknowledged202PerSec": 16.65,
+    "3_allocationDecisionsPerSec": 16.75,
+    "3_allocationDecisionsByOutcome": {
+      "REJECTED_RETRYABLE": 2555,
+      "CREATED": 86
+    },
+    "4_sessionsAdmittedToChargingPerSec": 0.45,
+    "5_sessionsCompletedPerSec": 0.0,
+    "5_sessionsCompleted": 0
+  },
+  "sessionsAccepted": 2625,
+  "reachedCharging": 71,
+  "timeToChargingSec": {
+    "p50": 1.14,
+    "p95": 50.78,
+    "p99": 58.69,
+    "max": 59.35
+  },
+  "finalStates": {
+    "PAUSED": 30,
+    "CHARGING": 41,
+    "WAITING": 2554
+  },
+  "peakCpu": {
+    "allocation": 0.1097,
+    "api-gateway": 0.0644,
+    "charging-session": 0.1246,
+    "discovery-server": 0.0459,
+    "grid-capacity": 0.0562,
+    "incident-recovery": 0.0952,
+    "metering": 0.029,
+    "station": 0.0528,
+    "vehicle": 0.0282
+  },
+  "peakLag": {
+    "allocation": 118.0,
+    "charging-session": 33.0,
+    "grid-capacity": 0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 0
+  },
+  "peakOutbox": {
+    "allocation": 7.0,
+    "charging-session": 41.0,
+    "grid-capacity": 0,
+    "incident-recovery": 24.0,
+    "metering": 0,
+    "station": 10.0,
+    "vehicle": 0
+  },
+  "peakHikariActive": {
+    "allocation": 3.0,
+    "charging-session": 4.0,
+    "grid-capacity": 1.0,
+    "incident-recovery": 2.0,
+    "metering": 2.0,
+    "station": 3.0,
+    "vehicle": 1.0
+  },
+  "peakHikariPending": {
+    "allocation": 0,
+    "charging-session": 0,
+    "grid-capacity": 0,
+    "incident-recovery": 0,
+    "metering": 0,
+    "station": 0,
+    "vehicle": 0
+  },
+  "peakAllocQueue": 2555.0,
+  "kafkaDrainAfterLoadSec": null
+}
