@@ -156,3 +156,29 @@ export interface PromResult {
   metric: Record<string, string>
   value: [number, string]
 }
+
+export interface ResilienceState {
+  service: string
+  desiredReplicas: number
+  readyReplicas: number
+  state: 'UP' | 'DOWN' | 'STARTING' | 'STOPPING'
+}
+
+export interface KeepAliveState {
+  enabled: boolean
+  available: boolean
+  intervalSec: number
+  stationsKeptOnline: number
+  lastBeatAt: string | null
+  lastError: string
+}
+
+export interface TelemetryState {
+  enabled: boolean
+  available: boolean
+  speed: number
+  intervalSec: number
+  sessionsMetered: number
+  lastReadingAt: string | null
+  lastError: string
+}
