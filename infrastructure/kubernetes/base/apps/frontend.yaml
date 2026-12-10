@@ -48,7 +48,7 @@ spec:
             - name: PROMETHEUS_UPSTREAM
               value: "api-gateway:8080"
             - name: SIM_UPSTREAM
-              value: "api-gateway:8080"
+              value: "host.minikube.internal:8099"
           startupProbe:
             httpGet:
               path: /

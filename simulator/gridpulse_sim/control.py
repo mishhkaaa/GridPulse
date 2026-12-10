@@ -11,11 +11,21 @@ and clamped. No shell, no user-supplied paths or arguments, bound to 127.0.0.1, 
     GET  /runs/{id}                    -> one run (status, params, summary.json when finished, log tail)
     POST /runs   {scenario, vehicles?, speed?, arrivalsPerSimHour?}  -> start (409 while another run is RUNNING)
     POST /runs/{id}/stop               -> terminate the run's process
+
+Demo tools (evaluation support, see demo_ops.py):
+    GET  /demo/resilience              -> state of the allocation-service Deployment (UP | DOWN | STARTING | STOPPING)
+    POST /demo/resilience {action}     -> "down" scales allocation-service to 0, "restore" back to 1 (the only Deployment this API can touch)
+    GET  /demo/keepalive               -> station heartbeat keeper state
+    POST /demo/keepalive {enabled}     -> switch the keeper on/off (keeps every non-OFFLINE station alive with a heartbeat)
+    GET/POST /demo/telemetry {enabled} -> simulated charger meter readings for every CHARGING session (time-compressed 60x)
+
+When served (not in unit tests) every POST must carry a valid ADMIN bearer token; it is verified against the API gateway (GET /api/v1/auth/verify-admin).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -24,6 +34,9 @@ import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib import error as urlerror, request as urlrequest
+
+from gridpulse_sim import demo_ops
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 SCENARIOS = SIM_DIR / "scenarios"
@@ -103,6 +116,21 @@ class Run:
 
 RUNS: dict[str, Run] = {}
 LOCK = threading.Lock()
+KEEPALIVE = demo_ops.default_keepalive()
+TELEMETRY = demo_ops.default_telemetry()
+GATEWAY = os.environ.get("GRIDPULSE_GATEWAY_URL", "http://127.0.0.1:8080").rstrip("/")
+
+
+def verify_admin(authorization: str | None) -> bool:
+    """True only if the API gateway itself accepts this bearer token on its ADMIN-only endpoint (the gateway is the single place that checks tokens)."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return False
+    req = urlrequest.Request(GATEWAY + "/api/v1/auth/verify-admin", headers={"Authorization": authorization})
+    try:
+        with urlrequest.urlopen(req, timeout=5) as r:
+            return r.status == 204
+    except (urlerror.URLError, OSError):
+        return False
 
 
 def spawn(run: Run) -> subprocess.Popen:
@@ -147,6 +175,7 @@ def stop(run_id: str) -> dict:
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "gridpulse-sim-control"
+    require_admin = False   # serve() switches this on; unit tests drive the handler directly
 
     def _send(self, code: int, obj) -> None:
         data = json.dumps(obj).encode()
@@ -171,10 +200,21 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/runs/([0-9a-f]{12})", path)
         if m and m.group(1) in RUNS:
             return self._send(200, RUNS[m.group(1)].view())
+        if path == "/demo/resilience":
+            try:
+                return self._send(200, demo_ops.resilience_status())
+            except demo_ops.OpsError as e:
+                return self._problem(503, "Cluster not reachable", str(e), "CLUSTER_UNAVAILABLE")
+        if path == "/demo/keepalive":
+            return self._send(200, KEEPALIVE.view())
+        if path == "/demo/telemetry":
+            return self._send(200, TELEMETRY.view())
         self._problem(404, "Not found", f"no such resource {path}", "NOT_FOUND")
 
     def do_POST(self):  # noqa: N802
         path = self.path.split("?")[0].rstrip("/")
+        if self.require_admin and not verify_admin(self.headers.get("Authorization")):
+            return self._problem(403, "Forbidden", "an ADMIN token verified by the gateway is required", "FORBIDDEN")
         n = int(self.headers.get("Content-Length") or 0)
         try:
             body = json.loads(self.rfile.read(min(n, 4096)) or b"{}")
@@ -189,6 +229,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self._problem(400, "Validation failed", str(e), "VALIDATION_FAILED")
             except RuntimeError as e:
                 return self._problem(409, "Conflict", str(e), "CONFLICT")
+        if path == "/demo/resilience":
+            try:
+                return self._send(200, demo_ops.resilience_set(str(body.get("action"))))
+            except ValueError as e:
+                return self._problem(400, "Validation failed", str(e), "VALIDATION_FAILED")
+            except demo_ops.OpsError as e:
+                return self._problem(503, "Cluster not reachable", str(e), "CLUSTER_UNAVAILABLE")
+        if path == "/demo/keepalive":
+            if not isinstance(body.get("enabled"), bool):
+                return self._problem(400, "Validation failed", "enabled must be true or false", "VALIDATION_FAILED")
+            try:
+                return self._send(200, KEEPALIVE.set_enabled(body["enabled"]))
+            except demo_ops.OpsError as e:
+                return self._problem(409, "Conflict", str(e), "CONFLICT")
+        if path == "/demo/telemetry":
+            if not isinstance(body.get("enabled"), bool):
+                return self._problem(400, "Validation failed", "enabled must be true or false", "VALIDATION_FAILED")
+            try:
+                return self._send(200, TELEMETRY.set_enabled(body["enabled"]))
+            except demo_ops.OpsError as e:
+                return self._problem(409, "Conflict", str(e), "CONFLICT")
         m = re.fullmatch(r"/runs/([0-9a-f]{12})/stop", path)
         if m:
             try:
@@ -198,9 +259,13 @@ class Handler(BaseHTTPRequestHandler):
         self._problem(404, "Not found", f"no such resource {path}", "NOT_FOUND")
 
 
-def serve(port: int) -> None:
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)   # loopback only
-    print(f"simulation control on http://127.0.0.1:{port}  (scenarios: {', '.join(s['name'] for s in list_scenarios())})", flush=True)
+def serve(port: int, host: str = "127.0.0.1") -> None:
+    Handler.require_admin = True
+    if KEEPALIVE.available():
+        TELEMETRY.set_enabled(True)   # simulated charger meters: a CHARGING session progresses to COMPLETED instead of pausing as TELEMETRY_SILENT
+        KEEPALIVE.set_enabled(True)   # stations the operator brings online stay online; switch off in the UI to show the real 15 s timeout
+    httpd = ThreadingHTTPServer((host, port), Handler)   # loopback by default; --host 0.0.0.0 only for the Minikube frontend pod (reached via host.minikube.internal)
+    print(f"simulation control on http://{host}:{port}  (scenarios: {', '.join(s['name'] for s in list_scenarios())})", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -214,4 +279,6 @@ def serve(port: int) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8099)
-    serve(ap.parse_args().port)
+    ap.add_argument("--host", default="127.0.0.1", help="bind address; the default is loopback. Use 0.0.0.0 for Kubernetes (the UI proxy is admin-token gated, this port is not)")
+    a = ap.parse_args()
+    serve(a.port, a.host)

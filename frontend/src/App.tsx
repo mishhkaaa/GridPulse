@@ -9,11 +9,12 @@ import GridPage from './pages/GridPage'
 import Sessions from './pages/Sessions'
 import Incidents from './pages/Incidents'
 import Simulation from './pages/Simulation'
+import DemoTools from './pages/DemoTools'
 import Health from './pages/Health'
 
 const NAV: [string, string][] = [
   ['/', 'Overview'], ['/vehicles', 'Vehicles'], ['/stations', 'Charging stations'], ['/grid', 'Grid management'],
-  ['/sessions', 'Charging sessions'], ['/incidents', 'Incidents'], ['/simulation', 'Simulation control'], ['/health', 'System health'],
+  ['/sessions', 'Charging sessions'], ['/incidents', 'Incidents'], ['/simulation', 'Simulation control'], ['/demo', 'Demo tools'], ['/health', 'System health'],
 ]
 
 export default function App() {
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/sessions" element={<Sessions />} />
           <Route path="/incidents" element={<Incidents />} />
           <Route path="/simulation" element={<Simulation />} />
+          <Route path="/demo" element={<DemoTools />} />
           <Route path="/health" element={<Health />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
